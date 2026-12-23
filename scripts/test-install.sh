@@ -28,4 +28,34 @@ if grep -q 'self.nixosModules.laptop$' "$fixture/modules/installed/test-pc.nix";
 fi
 grep -q 'device = lib.mkForce "/dev/vda"' "$fixture/modules/installed/test-pc.nix"
 grep -q 'hostName = lib.mkForce "test-pc"' "$fixture/modules/installed/test-pc.nix"
+
+# Exercise password persistence without chrooting or touching real accounts.
+mkdir -p "$fixture/etc" "$fixture/persist/var/lib/nixos/users"
+export password_fixture="$fixture"
+passwd() {
+  [[ $1 == karl ]] || return 1
+  [[ ${password_failure:-0} == 0 ]] || return 1
+  # Model shadow-utils atomically replacing /etc/shadow.
+  rm -f "$password_fixture/etc/shadow"
+  printf 'karl:test-only-password-record\n' > "$password_fixture/etc/shadow"
+  chmod 600 "$password_fixture/etc/shadow"
+}
+export -f passwd
+nixos-enter() {
+  [[ $1 == --root && $2 == /mnt && $3 == -c ]] || return 1
+  local command=$4
+  local shadow_path=/etc/shadow persistent_path=/persist/var/lib/nixos/users
+  command=${command//"$shadow_path"/"$fixture$shadow_path"}
+  command=${command//"$persistent_path"/"$fixture$persistent_path"}
+  bash -c "$command"
+}
+printf 'original\n' > "$fixture/persist/var/lib/nixos/users/shadow"
+ln -s "$fixture/persist/var/lib/nixos/users/shadow" "$fixture/etc/shadow"
+set_login_password
+cmp "$fixture/etc/shadow" "$fixture/persist/var/lib/nixos/users/shadow"
+[[ $(stat -c %a "$fixture/persist/var/lib/nixos/users/shadow") == 600 ]]
+printf 'unchanged\n' > "$fixture/persist/var/lib/nixos/users/shadow"
+export password_failure=1
+if set_login_password; then die 'Accepted failed password setup'; fi
+[[ $(cat "$fixture/persist/var/lib/nixos/users/shadow") == unchanged ]]
 printf 'Installer tests passed; generated fixtures: %s\n' "$fixture"

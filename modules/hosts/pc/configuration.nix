@@ -17,6 +17,19 @@
       ACTION=="add|bind|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c547", TEST=="power/wakeup", ATTR{power/wakeup}="disabled"
     '';
 
+    # Accept SSH keys over Tailscale only.
+    services.openssh = {
+      enable = true;
+      openFirewall = false;
+      settings = {
+        PubkeyAuthentication = true;
+        PasswordAuthentication = false;
+        KbdInteractiveAuthentication = false;
+        PermitRootLogin = "no";
+      };
+    };
+    networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 22 ];
+
     # Reapply immediately before sleep in case a driver enabled wake after udev.
     powerManagement.powerDownCommands = ''
       for device in /sys/bus/usb/devices/*; do

@@ -1,4 +1,4 @@
-{ ... }:
+{ inputs, ... }:
 
 let
   lockscreenPosition = { x, y }: {
@@ -9,13 +9,7 @@ let
   };
 in
 {
-  flake.homeModules.karl-desktop = { config, lib, pkgs, ... }: let
-    clearClipboard = pkgs.writeShellScript "clear-clipboard" ''
-      ${pkgs.wl-clipboard}/bin/wl-copy --clear
-      ${pkgs.wl-clipboard}/bin/wl-copy --primary --clear
-      exec ${lib.getExe config.programs.noctalia.package} msg clipboard-clear
-    '';
-  in {
+  flake.homeModules.karl-desktop = { config, lib, pkgs, ... }: {
     home.activation.createScreenshotDirectory = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       run ${pkgs.coreutils}/bin/mkdir -p "${config.home.homeDirectory}/Media/Pictures/Screenshots"
     '';
@@ -48,27 +42,6 @@ in
                   temporary.unlink(missing_ok=True)
       PY
     '';
-
-    systemd.user.services.clipboard-expiry = {
-      Unit = {
-        Description = "Clear clipboard selections and unpinned Noctalia history";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "noctalia.service" ];
-      };
-      Service = {
-        Type = "oneshot";
-        ExecStart = clearClipboard;
-      };
-    };
-    systemd.user.timers.clipboard-expiry = {
-      Unit.PartOf = [ "graphical-session.target" ];
-      Timer = {
-        OnActiveSec = "5min";
-        OnUnitActiveSec = "5min";
-        AccuracySec = "1s";
-      };
-      Install.WantedBy = [ "graphical-session.target" ];
-    };
 
     xdg.mimeApps = {
       enable = true;
@@ -104,11 +77,12 @@ in
 
     programs.noctalia = {
       enable = true;
+      package = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./noctalia-clipboard-expiry.patch ];
+      });
       settings = {
-        hooks = {
-          started = "${clearClipboard}";
-          session_locked = "${clearClipboard}";
-        };
+        location.auto_locate = true;
+        weather.enabled = true;
         backdrop.enabled = true;
         theme = {
           mode = "dark";
@@ -166,7 +140,7 @@ in
                 show_media = false;
                 show_session_buttons = true;
                 show_unlock_hint = true;
-                show_weather = false;
+                show_weather = true;
               };
             };
           in {

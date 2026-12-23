@@ -85,6 +85,7 @@
           "workbench.colorTheme" = "Dracula Theme";
           "terminal.integrated.fontFamily" = "monospace, 'Symbols Nerd Font Mono'";
           "clangd.path" = "${pkgs.clang-tools}/bin/clangd";
+          "clangd.arguments" = [ "--header-insertion=never" ];
           "[python]"."editor.defaultFormatter" = "charliermarsh.ruff";
         };
         extensions = (with pkgs.vscode-extensions; [
@@ -112,7 +113,6 @@
           pkief.material-icon-theme
           tomoki1207.pdf
           usernamehw.errorlens
-          vscodevim.vim
           yzhang.markdown-all-in-one
         ]) ++ [ openRemoteSsh ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {
@@ -136,6 +136,13 @@
           # which logs out every account while retaining browsing history.
           "privacy.sanitize.sanitizeOnShutdown" = false;
           "privacy.clearOnShutdown_v2.cookiesAndStorage" = false;
+          # Facebook Poke Back is a local, unsigned extension: LibreWolf
+          # deletes sideloaded unsigned add-ons unless signature checks are
+          # off, and autoDisableScopes = 0 enables it without a manual
+          # approval click. Trade-off: unsigned add-ons in general can be
+          # installed, not just this one.
+          "xpinstall.signatures.required" = false;
+          "extensions.autoDisableScopes" = 0;
         };
         userChrome = ''
           /* Unplug is configured declaratively; hide its configuration UI. */
@@ -146,6 +153,30 @@
             visibility: collapse !important;
           }
         '';
+        # Keep Facebook Home and Reel filters active without a temporary add-on.
+        userContent = ''
+          @-moz-document domain("facebook.com") {
+          ${builtins.replaceStrings [ "[data-social-feed-blocker-home]" ] [
+            ":has(a[aria-current='page']:is([href='/'], [href^='/?'], [href='/home.php'], [href='/feeds/']), [data-pagelet='MainFeed'], #stream_pagelet, #m_newsfeed_stream)"
+          ]
+            (builtins.readFile ../../../packages/social-feed-blocker/extension/facebook-home.css)}
+          ${builtins.replaceStrings [ "[data-social-feed-blocker-reels]" ] [
+            ":has(a[aria-current='page']:is([href^='/reel/'], [href^='/reels'], [href^='/watch/reels']))"
+          ] (builtins.readFile ../../../packages/social-feed-blocker/extension/facebook.css)}
+          }
+
+          @-moz-document regexp("https?://([a-zA-Z0-9-]+\\.)*facebook\\.com/(reels?|watch/reels?|videos/reels?|share/r)([/?#].*)?") {
+            /* The URL rule is evaluated on document load. Release it when a
+               different Facebook tab becomes active during in-page navigation. */
+            html:not(:has(:is(nav, [role="navigation"]) a[aria-current="page"]:not([href^="/reel"], [href^="/watch/reels"])))
+              :is(main, [role="main"], [role="dialog"]:has(video)) {
+              display: none !important;
+            }
+          }
+        '';
+        extensions.packages = [
+          (pkgs.callPackage ../../../packages/facebook-poke-back { })
+        ];
         extensions.settings = {
           "addon@darkreader.org" = {
             force = true;
@@ -288,6 +319,7 @@
 
     programs.vesktop = {
       enable = true;
+      package = pkgs.callPackage ../../../packages/vesktop { };
       settings = {
         discordBranch = "stable";
         tray = true;
@@ -315,9 +347,10 @@
         webRTCIPHandlingPolicy = "default";
       };
       vencord = {
-        useSystem = true;
+        # Discord changes independently of nixpkgs; keep Vencord compatible.
+        useSystem = false;
         settings = {
-          autoUpdate = false;
+          autoUpdate = true;
           autoUpdateNotification = false;
           useQuickCss = false;
           enabledThemes = [ ];
@@ -365,7 +398,8 @@
     systemd.user.services.vesktop = {
       Unit = {
         Description = "Vesktop in the system tray";
-        After = [ "noctalia.service" ];
+        # Explicitly follow the target too, avoiding its implicit Before ordering.
+        After = [ "graphical-session.target" "noctalia.service" ];
         PartOf = [ "graphical-session.target" ];
       };
       Service = {

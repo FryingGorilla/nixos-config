@@ -1,0 +1,16 @@
+html {
+  filter: grayscale(1) !important;
+}
+
+html[data-social-feed-blocker-reels] :is(main, [role="main"], [role="dialog"]:has(video)) {
+  display: none !important;
+}
+
+a:is([href="/reel" i], [href="/reels" i], [href^="/reel/" i], [href^="/reels/" i],
+     [href^="/watch/reels/" i], [href="/watch/reels" i], [href^="/share/r/" i],
+     [href^="https://www.facebook.com/reel/" i], [href^="https://www.facebook.com/reels/" i],
+     [href^="https://m.facebook.com/reel/" i], [href^="https://fb.watch/r/" i]),
+[role="article"]:has(a:is([href^="/reel/" i], [href^="/reels/" i], [href^="https://www.facebook.com/reel/" i]) :is(img, video)),
+:is([aria-label="Reels" i], [aria-label="Reels and short videos" i], [data-pagelet="Reels"]) {
+  display: none !important;
+}

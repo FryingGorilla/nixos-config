@@ -20,6 +20,27 @@ check_disk() {
   [[ $(lsblk -bdnro SIZE "$disk") -ge 68719476736 ]] || die "Use a disk of at least 64 GiB."
 }
 
+set_login_password() {
+  printf '\nChoose the login password for karl before rebooting.\n'
+  nixos-enter --root /mnt -c "$(cat <<'EOF'
+set -eu
+passwd karl
+# passwd may replace /etc/shadow rather than follow Userborn's symlink.
+# Save the result directly on the persistent filesystem before first boot.
+persistent_dir=/persist/var/lib/nixos/users
+install -d -m 0755 "$persistent_dir"
+if ! test /etc/shadow -ef "$persistent_dir/shadow"; then
+  temporary_shadow=$(mktemp "$persistent_dir/.shadow.XXXXXXXX")
+  trap 'rm -f -- "$temporary_shadow"' EXIT
+  cp --preserve=mode,ownership,timestamps /etc/shadow "$temporary_shadow"
+  mv -f -- "$temporary_shadow" "$persistent_dir/shadow"
+  trap - EXIT
+fi
+sync -f "$persistent_dir"
+EOF
+)"
+}
+
 write_host() {
   local tree=$1 name=$2 disk=$3 profile=$4
   mkdir -p "$tree/modules/installed" "$tree/hardware"
@@ -70,7 +91,7 @@ main() {
   [[ -d /sys/firmware/efi ]] || die "Boot the USB installer in UEFI mode."
   [[ $(uname -m) == x86_64 ]] || die "This repository currently supports x86_64 machines."
   mountpoint -q /iso || die "Run from a NixOS live USB installer, not the installed OS."
-  for tool in nix nixos-install nixos-generate-config lsblk findmnt swapon udevadm jq; do
+  for tool in nix nixos-install nixos-enter nixos-generate-config lsblk findmnt swapon udevadm jq; do
     command -v "$tool" >/dev/null || die "Missing installer tool: $tool"
   done
   [[ -t 0 ]] || die "An interactive terminal is required."
@@ -138,9 +159,12 @@ main() {
   chown -R 1000:100 /mnt/persist/home/karl
   printf '\nInstalling to disk. If this fails, leave mounts intact and retry:\n'
   printf 'sudo env TMPDIR=/mnt/persist/install-tmp nixos-install --root /mnt --no-root-passwd --flake path:%s#%s --option accept-flake-config true --max-jobs 1 --cores 2\n\n' "$target" "$name"
+  printf 'After a manual retry succeeds, set the login password before rebooting:\n'
+  printf 'sudo bash -c '\''source "%s/scripts/install.sh"; set_login_password'\''\n\n' "$target"
   TMPDIR=/mnt/persist/install-tmp nixos-install --root /mnt --no-root-passwd \
     --flake "path:$target#$name" --option accept-flake-config true --max-jobs 1 --cores 2
-  printf '\nInstallation complete. Reboot and remove the USB.\nLog in as karl / 12345, then run bash scripts/set-password.sh from the NixOS configuration directory.\n'
+  set_login_password
+  printf '\nInstallation complete. Reboot and remove the USB.\nLog in as karl using the password you just chose.\n'
   printf 'Rebuild from ~/.config/nixos with: sudo nixos-rebuild switch --accept-flake-config --flake path:.#%s\n' "$name"
   printf 'Generated hardware and host files are in hardware/%s.nix and modules/installed/%s.nix; commit them after installation.\n' "$name" "$name"
 }

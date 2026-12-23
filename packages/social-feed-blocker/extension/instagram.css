@@ -1,0 +1,7 @@
+html[data-social-feed-blocker-reels] :is(main, [role="main"], [role="dialog"]:has(video)),
+a:is([href="/reels" i], [href^="/reels/" i], [href^="/reel/" i],
+     [href^="/"][href$="/reels/" i], [href^="/"][href$="/reels" i],
+     [href^="https://www.instagram.com/reel/" i], [href^="https://www.instagram.com/reels/" i]),
+article:has(header a:is([href^="/reel/" i], [href^="https://www.instagram.com/reel/" i])) {
+  display: none !important;
+}

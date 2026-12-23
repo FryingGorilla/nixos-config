@@ -1,0 +1,10 @@
+html[data-social-feed-blocker-home] {
+  &, & body {
+    overflow: hidden !important;
+  }
+
+  :is(main, [role="main"], [role="feed"], [data-pagelet="MainFeed"], [data-pagelet="Feed"],
+      [data-pagelet^="FeedUnit_"], #stream_pagelet, #m_newsfeed_stream) {
+    display: none !important;
+  }
+}

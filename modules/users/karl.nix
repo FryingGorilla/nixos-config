@@ -14,7 +14,7 @@
 
     home-manager = {
       # Preserve existing files when Home Manager takes over their configuration.
-      backupFileExtension = "before-home-manager";
+      backupFileExtension = "before-home-manager-20261223";
       useGlobalPkgs = true;
       useUserPackages = true;
       extraSpecialArgs = { inherit inputs; };
@@ -22,6 +22,7 @@
         inputs.noctalia.homeModules.default
         self.homeModules.karl
         self.homeModules.karl-ai
+        self.homeModules.karl-agents
         self.homeModules.karl-desktop
         self.homeModules.karl-programs
         self.homeModules.karl-shell

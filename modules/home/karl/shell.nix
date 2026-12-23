@@ -26,15 +26,32 @@
       fi
     '';
 
-    # Keep the Bitwarden CLI pointed at the private self-hosted instance. The
-    # mutable vault state and credentials remain outside the Nix store.
-    home.activation.configureBitwardenCli = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      bitwarden_server="https://valge-asus.taila64456.ts.net"
-      current_server="$(${pkgs.bitwarden-cli}/bin/bw config server 2>/dev/null || true)"
-      if [ "$current_server" != "$bitwarden_server" ]; then
-        run ${pkgs.bitwarden-cli}/bin/bw config server "$bitwarden_server"
-      fi
-    '';
+    # The CLI can contact the vault even when reading its configured server.
+    # Run after login so an offline vault cannot block Home Manager activation.
+    systemd.user.services.configure-bitwarden-cli = {
+      Unit.Description = "Configure the Bitwarden CLI server";
+      Service = {
+        Type = "oneshot";
+        TimeoutStartSec = "20s";
+        ExecStart = pkgs.writeShellScript "configure-bitwarden-cli" ''
+          set -e
+          bitwarden_server="https://valge-asus.taila64456.ts.net"
+          current_server="$(${pkgs.bitwarden-cli}/bin/bw config server)"
+          if [ "$current_server" != "$bitwarden_server" ]; then
+            ${pkgs.bitwarden-cli}/bin/bw config server "$bitwarden_server"
+          fi
+        '';
+      };
+    };
+
+    systemd.user.timers.configure-bitwarden-cli = {
+      Unit.Description = "Configure the Bitwarden CLI after session startup";
+      Timer = {
+        OnActiveSec = "15s";
+        AccuracySec = "1s";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
 
     programs.tealdeer.settings.updates.auto_update = true;
 

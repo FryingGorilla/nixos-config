@@ -58,10 +58,12 @@ The PC choice instead enables AMD GPU graphics, 32-bit graphics support, and
 the ROCm OpenCL/HIP runtime. Both include the same desktop and user setup.
 Other hardware-specific features may still need configuration.
 
-When it finishes, reboot and remove the USB. Log in as `karl` / `12345`, then
-run `bash scripts/set-password.sh` from `~/.config/nixos`. The script changes
-the login and GNOME Keyring passwords together and preserves the new login
-password across reboots. For a machine named `pc`, future updates are:
+Before finishing, the installer prompts you to choose a password for `karl`
+and saves it on persistent storage. There is no default login password, and
+the chosen password is not written into the Nix configuration or store.
+Then reboot, remove the USB, and log in using that password. To change it later,
+run `bash scripts/set-password.sh` from `~/.config/nixos`; this also updates
+the GNOME Keyring password through PAM. For a machine named `pc`, future updates are:
 
 ```sh
 cd ~/.config/nixos
@@ -72,7 +74,10 @@ Commit the generated `hardware/pc.nix` and `modules/installed/pc.nix` to keep
 that machine in the repository. Use a new name when installing another
 machine. Names such as `laptop` and `pc` are available.
 If installation fails after partitioning, it prints a retry command; use that
-command while the mounts remain in place, rather than repartitioning.
+command while the mounts remain in place, rather than repartitioning. It also
+prints a password setup command: run that after a successful manual retry and
+before rebooting. If the password prompt fails or is cancelled, rerun only that
+password setup command; do not restart the installer and repartition.
 
 The script never automatically reboots. It requires an unmounted target and
 an unused `/mnt`; it will not run from the installed OS. No password preparation
@@ -112,9 +117,10 @@ and `/persist`, and tmpfs for `/`. Only the paths listed in
 `modules/profiles/ephemeral-root.nix` survive reboot. Userborn keeps passwords
 in the preserved `/var/lib/nixos/users` directory, so `passwd` changes persist.
 Noctalia's runtime state is also preserved.
-Spotify's login and account preferences live in the preserved `.config/spotify`;
-its disposable cache is not preserved. The Spotify package also initializes its
-close-to-tray preference at startup instead of waiting for Settings to open.
+Spotify's `.config/spotify` and `.cache/spotify` are preserved: the cache also
+contains browser cookies and session state needed to stay logged in. The Spotify
+package also initializes its close-to-tray preference at startup instead of waiting
+for Settings to open.
 
 After rebuilding, run `bash scripts/set-password.sh` as your normal user to
 change the login password and update the Login keyring through PAM. If the
@@ -124,11 +130,10 @@ your new login password. To verify automatic unlocking, log out and back in
 with your password, then check that Login is unlocked in Passwords and Keys.
 The script cannot repair an unknown old keyring password.
 
-Clipboard selections and unpinned Noctalia history clear every five minutes,
-on shell startup, and on lock. This is a periodic sweep, not five minutes per
-entry. Pinned history survives; avoid pinning passwords. Password copies are
-excluded when the source application supplies a password-manager MIME hint;
-ordinary text copies can still appear until the next clear.
+Each clipboard item expires five minutes after it is copied. Pinning keeps an
+item in Noctalia history until you unpin it, which starts a fresh five minutes.
+The primary selection (middle-click paste) has its own five-minute timeout.
+Locking the screen preserves each item's deadline.
 
 Nautilus, Inkscape, and GIMP are installed alongside Loupe (image viewing and
 basic editing), Showtime (video playback), and

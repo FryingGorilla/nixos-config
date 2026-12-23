@@ -8,7 +8,7 @@
       passwordFilesLocation = "/var/lib/nixos/users";
     };
     users.mutableUsers = true;
-    users.users.karl.initialPassword = "12345";
+    # The installer prompts for a password; existing passwords remain mutable.
     users.users.karl.uid = 1000;
     users.users.root.hashedPassword = "!";
 

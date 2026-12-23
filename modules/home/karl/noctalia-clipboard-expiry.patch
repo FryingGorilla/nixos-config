@@ -1,0 +1,218 @@
+--- a/src/wayland/clipboard_poll_source.h
++++ b/src/wayland/clipboard_poll_source.h
+@@ -10,10 +10,11 @@
+   // A NULL selection queues an adoption but leaves no fd to poll on, so without
+   // this the main loop would never dispatch us and the shell would keep the
+   // stored payload while the live selection stays empty.
+-  [[nodiscard]] int pollTimeoutMs() const override { return m_clipboard.hasPendingOrphanAdopt() ? 0 : -1; }
++  [[nodiscard]] int pollTimeoutMs() const override { return m_clipboard.hasPendingOrphanAdopt() ? 0 : m_clipboard.expiryTimeoutMs(); }
+ 
+   void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override {
+     m_clipboard.dispatchPollEvents(fds, startIdx, m_pollFdCount);
++    m_clipboard.expireItems();
+   }
+ 
+ protected:
+--- a/src/wayland/clipboard_service.cpp
++++ b/src/wayland/clipboard_service.cpp
+@@ -321,6 +321,9 @@
+       .addSourceListener = &addExtSourceListener,
+       .sourceOffer = &extSourceOffer,
+       .deviceSetSelection = &extDeviceSetSelection,
++      .clearPrimarySelection = [](void* device) {
++        ext_data_control_device_v1_set_primary_selection(static_cast<ext_data_control_device_v1*>(device), nullptr);
++      },
+       .destroyOffer = &destroyExtOffer,
+       .addOfferListener = &addExtOfferListener,
+       .offerReceive = &extOfferReceive,
+@@ -338,6 +341,9 @@
+       .addSourceListener = &addWlrSourceListener,
+       .sourceOffer = &wlrSourceOffer,
+       .deviceSetSelection = &wlrDeviceSetSelection,
++      .clearPrimarySelection = [](void* device) {
++        zwlr_data_control_device_v1_set_primary_selection(static_cast<zwlr_data_control_device_v1*>(device), nullptr);
++      },
+       .destroyOffer = &destroyWlrOffer,
+       .addOfferListener = &addWlrOfferListener,
+       .offerReceive = &wlrOfferReceive,
+@@ -552,6 +558,10 @@
+ }
+ 
+ void ClipboardService::cleanup() {
++  m_selectionDeadline.reset();
++  m_primaryDeadline.reset();
++  m_selectionEntryId.clear();
++  m_adoptionMarker.clear();
+   m_pendingOrphanAdopt = false;
+   cancelActiveRead();
+   cancelActiveWrites();
+@@ -929,6 +939,8 @@
+     // Most-recently-pinned first: new pins go to the very front.
+     m_history.push_front(std::move(entry));
+   } else {
++    entry.capturedAt = ExpiryClock::now();
++    if (entry.storageId == m_selectionEntryId) m_selectionDeadline = entry.capturedAt + kLifetime;
+     // Unpinned entries return to the top of the unpinned region, just below
+     // the remaining pinned block.
+     const std::size_t target = pinnedCount();
+@@ -956,6 +968,52 @@
+   persistHistory();
+   notifyChanged();
+   return true;
++}
++
++bool ClipboardService::selectionPinned() const {
++  return !m_selectionEntryId.empty() && std::ranges::any_of(m_history, [this](const ClipboardEntry& e) {
++    return e.pinned && e.storageId == m_selectionEntryId;
++  });
++}
++
++int ClipboardService::expiryTimeoutMs() const {
++  std::optional<ExpiryClock::time_point> next = m_primaryDeadline;
++  const auto consider = [&](ExpiryClock::time_point deadline) {
++    if (!next || deadline < *next) next = deadline;
++  };
++  if (m_selectionDeadline && !selectionPinned()) consider(*m_selectionDeadline);
++  for (const auto& entry : m_history) {
++    if (!entry.pinned) consider(entry.capturedAt + kLifetime);
++  }
++  if (!next) return -1;
++  const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(*next - ExpiryClock::now()).count();
++  return static_cast<int>(std::clamp<decltype(+remaining)>(remaining, 0, 300000));
++}
++
++void ClipboardService::expireItems() {
++  const auto now = ExpiryClock::now();
++  if (m_selectionDeadline && *m_selectionDeadline <= now && !selectionPinned()) {
++    m_selectionDeadline.reset();
++    m_selectionEntryId.clear();
++    m_selectionBackup.reset();
++    m_pendingOrphanAdopt = false;
++    cancelActiveRead();
++    if (m_device) m_ops->deviceSetSelection(m_device, nullptr);
++  }
++  if (m_primaryDeadline && *m_primaryDeadline <= now) {
++    m_primaryDeadline.reset();
++    if (m_device && m_ops->clearPrimarySelection) m_ops->clearPrimarySelection(m_device);
++  }
++  const auto removed = std::erase_if(m_history, [&](const ClipboardEntry& entry) {
++    if (entry.pinned || entry.capturedAt + kLifetime > now) return false;
++    m_historyBytes -= entry.byteSize;
++    return true;
++  });
++  if (removed) {
++    ++m_changeSerial;
++    persistHistory();
++    notifyChanged();
++  }
+ }
+ 
+ void ClipboardService::clearUnpinnedHistory() {
+@@ -1147,6 +1205,14 @@
+   }
+ 
+   m_pendingOrphanAdopt = false;
++  // Re-offering the same selection when its owner exits is not a new copy.
++  const auto* state = findOffer(offer);
++  if (!m_adoptionMarker.empty() && state && std::ranges::contains(state->mimeTypes, m_adoptionMarker)) {
++    m_adoptionMarker.clear();
++    return;
++  }
++  m_selectionDeadline = ExpiryClock::now() + kLifetime;
++  m_selectionEntryId.clear();
+   m_selectionBackup.reset();
+   if (!startReceive(offer)) {
+     kLog.debug("selection offer has no supported MIME types");
+@@ -1212,12 +1278,20 @@
+     return;
+   }
+ 
+-  if (copyData(backup.mimeTypes, backup.data)) {
++  auto types = backup.mimeTypes;
++  m_adoptionMarker = "application/x-noctalia-adoption-" + generateStorageId();
++  types.push_back(m_adoptionMarker);
++  if (copyData(std::move(types), backup.data)) {
+     kLog.debug("adopted orphaned selection: {} ({} bytes)", backup.dataMimeType, backup.data->size());
+   }
+ }
+ 
+-void ClipboardService::handlePrimarySelection(void* offer) { destroyOffer(offer); }
++void ClipboardService::handlePrimarySelection(void* offer) {
++  // Primary selections are independent of clipboard history and have no pins.
++  if (offer) m_primaryDeadline = ExpiryClock::now() + kLifetime;
++  else m_primaryDeadline.reset();
++  destroyOffer(offer);
++}
+ 
+ void ClipboardService::handleDeviceFinished() { cleanup(); }
+ 
+@@ -1394,7 +1468,8 @@
+   entry.byteSize = entry.data.size();
+   entry.payloadLoaded = true;
+   entry.payloadPath = payloadPathForId(entry.storageId);
+-  entry.capturedAt = std::chrono::system_clock::now();
++  entry.capturedAt = m_selectionDeadline.value_or(ExpiryClock::now() + kLifetime) - kLifetime;
++  m_selectionEntryId = entry.storageId;
+   entry.timestamp = std::chrono::steady_clock::now();
+   if (isTextMimeType(mimeType)) {
+     entry.textPreview = buildTextPreview(entry.data);
+@@ -1436,6 +1511,7 @@
+         && m_history.front().byteSize == entry.byteSize
+         && m_history.front().data == entry.data
+         && m_history.front().dataMimeType == entry.dataMimeType) {
++      m_history.front().capturedAt = entry.capturedAt;
+       return;
+     }
+     m_history.clear();
+@@ -1472,10 +1548,16 @@
+ 
+     for (std::size_t i = 0; i < insertAt && i < m_history.size(); ++i) {
+       if (matchesExisting(m_history[i])) {
++        m_selectionEntryId = m_history[i].storageId;
+         return;
+       }
+     }
+     if (insertAt < m_history.size() && matchesExisting(m_history[insertAt])) {
++      auto& previous = m_history[insertAt];
++      m_selectionEntryId = previous.storageId;
++      previous.capturedAt = entry.capturedAt;
++      previous.timestamp = entry.timestamp;
++      persistHistory();
+       return;
+     }
+   }
+--- a/src/wayland/clipboard_service.h
++++ b/src/wayland/clipboard_service.h
+@@ -64,6 +64,8 @@
+ 
+   void (*deviceSetSelection)(void* device, void* source) = nullptr;
+ 
++  void (*clearPrimarySelection)(void* device) = nullptr;
++
+   void (*destroyOffer)(void* offer) = nullptr;
+   int (*addOfferListener)(void* offer, const void* listener, void* data) = nullptr;
+   void (*offerReceive)(void* offer, const char* mimeType, int fd) = nullptr;
+@@ -96,6 +98,8 @@
+   // leaves the service with no fd to wake on.
+   [[nodiscard]] bool hasPendingOrphanAdopt() const noexcept;
+ 
++  [[nodiscard]] int expiryTimeoutMs() const;
++  void expireItems();
+   void syncPersistence();
+   void retryPersistence();
+   [[nodiscard]] bool clearEncryptedPersistenceForRecovery();
+@@ -244,6 +248,14 @@
+   std::vector<OutgoingSource> m_outgoingSources;
+   std::vector<ActiveWrite> m_activeWrites;
+ 
++  using ExpiryClock = std::chrono::system_clock;
++  static constexpr auto kLifetime = std::chrono::minutes(5);
++  std::optional<ExpiryClock::time_point> m_selectionDeadline;
++  std::optional<ExpiryClock::time_point> m_primaryDeadline;
++  std::string m_selectionEntryId;
++  std::string m_adoptionMarker;
++  [[nodiscard]] bool selectionPinned() const;
++
+   std::deque<ClipboardEntry> m_history;
+   std::size_t m_historyBytes = 0;
+   std::uint64_t m_changeSerial = 0;
