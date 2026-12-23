@@ -354,6 +354,13 @@
       };
     };
 
+    # Vesktop replaces these symlinks with regular files whenever it runs, so a
+    # one-shot backup name would collide on every later activation.
+    home.file = lib.genAttrs [
+      "${config.xdg.configHome}/vesktop/settings.json"
+      "${config.xdg.configHome}/vesktop/settings/settings.json"
+    ] (_: { force = true; });
+
     # Wait for Noctalia's StatusNotifier tray before starting Vesktop hidden.
     systemd.user.services.vesktop = {
       Unit = {
