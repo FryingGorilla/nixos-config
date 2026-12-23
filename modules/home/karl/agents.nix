@@ -11,15 +11,62 @@
       # old for Flint, and rocmSupport = true would force a local ROCm build.
       llama = inputs.llm-agents.inputs.nixpkgs.legacyPackages.${system}.llama-cpp-vulkan;
       port = 8080;
-      contextSize = 65536;
+      # Both models fill the RX 6800, so the router keeps one loaded at a time.
+      # Measured in December 2026 with llama.cpp 1.1.1:
+      # - Vulkan generates about 1.5x faster than ROCm; ROCm only reads prompts
+      #   faster. The desktop's own VRAM use still fits beside these settings.
+      # - Explicit full offload beats --fit, which moves layers to the CPU
+      #   (98 against 66 tokens/s for Flint).
+      # - ngram-mod speculation speeds up rewriting existing text (160 tokens/s).
+      # - 16 threads is far slower than 6 whenever the CPU does any work.
+      presets = pkgs.writeText "llama-presets.ini" (lib.generators.toINI { } {
+        "*" = {
+          n-gpu-layers = 99;
+          threads = 6;
+          parallel = 1;
+          flash-attn = "on";
+          cache-type-k = "q8_0";
+          cache-type-v = "q8_0";
+          spec-type = "ngram-mod";
+          sleep-idle-seconds = 600; # frees the VRAM; the next request reloads
+          dedup-cache-models = true;
+        };
+        # Coding agent. It always thinks and explores, so it is unsuitable for ??.
+        flint = {
+          hf-repo = "unsloth/flint-v1.1-GGUF:UD-IQ3_XXS";
+          ctx-size = contextSizes.flint;
+          temp = 1;
+          top-p = 0.95;
+          top-k = 20;
+          min-p = 0;
+        };
+        # Quick answers, used by ??. "IT" is how llama.cpp labels this Q4_0 file.
+        gemma = {
+          hf-repo = "google/gemma-4-26B-A4B-it-qat-q4_0-gguf:IT";
+          mmproj-auto = false;
+          ctx-size = contextSizes.gemma;
+        };
+      });
+      contextSizes = { flint = 65536; gemma = 32768; };
     in
     {
       home.packages = [
         agents.claude-code
         agents.pi
         llama
+        (pkgs.callPackage ../../../packages/ask { })
         pkgs.nodejs # required by the Codex plugin for Claude Code
       ];
+
+      # ?? asks the local model for a command, ??? asks Claude or Codex.
+      # noglob, because zsh would otherwise expand question marks in requests.
+      programs.zsh = {
+        initContent = builtins.readFile ../../../packages/ask/ask.zsh;
+        shellAliases = {
+          "??" = "noglob _ask local";
+          "???" = "noglob _ask \"\${ASK_AGENT:-claude}\"";
+        };
+      };
 
       # Keeps .claude.json inside the persisted directory.
       home.sessionVariables.CLAUDE_CONFIG_DIR = "${config.home.homeDirectory}/.claude";
@@ -29,35 +76,30 @@
           baseUrl = "http://127.0.0.1:${toString port}/v1";
           api = "openai-completions";
           apiKey = "local";
-          models = [
-            {
-              id = "flint";
-              contextWindow = contextSize;
-              maxTokens = 16384;
-            }
-          ];
+          models = lib.mapAttrsToList (id: contextWindow: {
+            inherit id contextWindow;
+            maxTokens = 16384;
+            reasoning = true;
+          }) contextSizes;
         };
       };
 
-      # Not started at login, so the VRAM stays free until you want it:
+      # Not started at login. The ?? command starts it when needed; for Pi, run:
       #   systemctl --user start llama
       systemd.user.services.llama = {
-        Unit.Description = "llama.cpp server (Vulkan)";
+        Unit = {
+          Description = "llama.cpp server (Vulkan)";
+          # The laptop has no GPU that could run these models.
+          ConditionPathExists = "/dev/kfd";
+        };
         Service = {
           # ~/.cache is on the RAM-backed root; ~/.local/share is persisted.
-          Environment = [
-            "LLAMA_CACHE=%h/.local/share/llama.cpp"
-            "HF_HOME=%h/.local/share/huggingface"
-          ];
-          # GPU layers are left unset so llama.cpp's --fit picks the split.
+          Environment = [ "LLAMA_CACHE=%h/.local/share/llama.cpp" ];
           ExecStart = lib.concatStringsSep " " [
             "${llama}/bin/llama-server"
-            "-hf unsloth/flint-v1.1-GGUF:UD-IQ3_XXS"
-            "--alias flint"
+            "--models-preset ${presets}"
+            "--models-max 1"
             "--host 127.0.0.1 --port ${toString port}"
-            "-c ${toString contextSize} -np 1"
-            "-fa on -ctk q8_0 -ctv q8_0"
-            "--temp 1 --top-p 0.95 --top-k 20 --min-p 0"
           ];
           Restart = "on-failure";
           RestartSec = 10;

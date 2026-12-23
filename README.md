@@ -99,6 +99,24 @@ pressure from disk capacity or a slow source build, check `free -h`,
 `sudo dmesg | grep -iE 'out of memory|oom|killed process'` in another terminal.
 The tmpfs `size=4G` is a limit, not a reservation of 4 GiB RAM.
 
+## AI in the terminal
+
+`?? REQUEST` asks a local model for a command and puts it on the next prompt. You
+can edit it, and nothing runs until you press Enter. `??` alone corrects the last
+failed command, and `COMMAND | ?? REQUEST` includes the command's output. The
+model sees the directory listing, Git status and recent commands, all of which
+stay on the machine. `???` works the same way but asks Claude Code (Sonnet 5.6,
+high effort), which can also read files. Set `ASK_AGENT=codex` for Codex. On the
+laptop, `??` uses that agent too. Quote requests that contain apostrophes.
+
+`llama.service` serves both local models and loads the one that is requested:
+`gemma` for `??` and `flint`, a coding agent, for Pi. `??` starts the service when
+needed; for Pi, run `systemctl --user start llama` first, then
+`pi --model local/flint`. Switching models takes about ten seconds, and the first
+load after a boot up to thirty. The VRAM is freed
+after ten idle minutes, or at once with `systemctl --user stop llama`, which is
+worth doing before starting a game.
+
 ## Storage
 
 `/tmp` is backed by `/persist/tmp` on disk and cleared on every boot. It uses

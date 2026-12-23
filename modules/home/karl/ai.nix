@@ -34,7 +34,7 @@
       '';
     in
     {
-      # Override AIChat's built-in execute role, also used by the ?? alias.
+      # Override AIChat's built-in execute role (aichat --execute).
       xdg.configFile."aichat/roles/%shell%.md".text = ''
         Generate a shell command for the user's request. Output only executable
         shell code, without Markdown fences or explanations. The shell is zsh
