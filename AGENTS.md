@@ -39,9 +39,8 @@ bash scripts/test-install.sh   # after changing scripts/install.sh
 - `/` is a 4 GiB tmpfs that is wiped at boot. Anything that must survive needs an
   entry in `modules/profiles/ephemeral-root.nix`. Put large files under
   `~/.local/share` or `~/Projects`, never `~/.cache`.
-- Never write secrets in this repository. Besides the world-readable Nix store,
-  `modules/home/karl/ai.nix` copies the Nix files into the prompt that
-  `aichat --execute` sends to OpenAI.
+- Never write secrets in this repository. Its files end up in the world-readable
+  Nix store.
 - If an application rewrites a file that Home Manager manages, set `force = true`
   on it. Changing `backupFileExtension` only postpones the next collision.
 - `pc` sets `nixpkgs.config.rocmSupport = true`, so packages from `pkgs` that
