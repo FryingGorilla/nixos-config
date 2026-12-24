@@ -1,8 +1,20 @@
-{ writeShellApplication, curl, git, jq }:
+{ writeShellApplication, symlinkJoin, runCommand, bubblewrap, curl, gawk, git, gnugrep, jq, tealdeer, util-linux }:
 
-writeShellApplication {
+let
+  lib = runCommand "ask-lib" { } "install -Dm644 ${./excerpt.awk} $out/excerpt.awk";
+  command = name: runtimeInputs: writeShellApplication {
+    inherit name runtimeInputs;
+    text = ''
+      ASK_LIB=${lib}
+    '' + builtins.readFile (./. + "/${name}.sh");
+  };
+  helpdoc = command "helpdoc" [ bubblewrap gawk tealdeer util-linux ];
+in
+symlinkJoin {
   name = "ask";
-  # claude, codex and systemctl come from PATH, to match the installed versions.
-  runtimeInputs = [ curl git jq ];
-  text = builtins.readFile ./ask.sh;
+  paths = [
+    # claude, codex and systemctl come from PATH, to match the installed versions.
+    (command "ask" [ curl gawk git gnugrep helpdoc jq util-linux ])
+    helpdoc
+  ];
 }

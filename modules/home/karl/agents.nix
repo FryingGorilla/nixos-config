@@ -28,6 +28,7 @@
           cache-type-k = "q8_0";
           cache-type-v = "q8_0";
           spec-type = "ngram-mod";
+          load-mode = "dio"; # a cold start takes 10 s, against 18 with mmap
           sleep-idle-seconds = 600; # frees the VRAM; the next request reloads
           dedup-cache-models = true;
         };
@@ -63,8 +64,10 @@
       programs.zsh = {
         initContent = builtins.readFile ../../../packages/ask/ask.zsh;
         shellAliases = {
-          "??" = "noglob _ask local";
-          "???" = "noglob _ask \"\${ASK_AGENT:-claude}\"";
+          "??" = "noglob _ask local ask";
+          "??!" = "noglob _ask local fix";
+          "???" = "noglob _ask \"\${ASK_AGENT:-claude}\" ask";
+          "???!" = "noglob _ask \"\${ASK_AGENT:-claude}\" fix";
         };
       };
 
@@ -82,6 +85,25 @@
             reasoning = true;
           }) contextSizes;
         };
+      };
+
+      # Lets ?? load its model from spare RAM in 3 s instead of from disk. The
+      # kernel drops these pages first when anything else needs the memory.
+      systemd.user.services.llama-preload = {
+        Unit = {
+          Description = "Read the ?? model into the page cache";
+          ConditionPathExists = "/dev/kfd";
+          After = [ "graphical-session.target" ];
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = pkgs.writeShellScript "llama-preload" ''
+            ${pkgs.coreutils}/bin/cat ~/.local/share/llama.cpp/models--google--gemma-4-26B-A4B-*/snapshots/*/*.gguf > /dev/null
+          '';
+          CPUSchedulingPolicy = "idle";
+          IOSchedulingClass = "idle";
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
       };
 
       # Not started at login. The ?? command starts it when needed; for Pi, run:

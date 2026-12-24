@@ -101,21 +101,29 @@ The tmpfs `size=4G` is a limit, not a reservation of 4 GiB RAM.
 
 ## AI in the terminal
 
-`?? REQUEST` asks a local model for a command and puts it on the next prompt. You
-can edit it, and nothing runs until you press Enter. `??` alone corrects the last
-failed command, and `COMMAND | ?? REQUEST` includes the command's output. The
-model sees the directory listing, Git status and recent commands, all of which
-stay on the machine. `???` works the same way but asks Claude Code (Sonnet 5.6,
-high effort), which can also read files. Set `ASK_AGENT=codex` for Codex. On the
-laptop, `??` uses that agent too. Quote requests that contain apostrophes.
+- `?? REQUEST` asks a local model for a command and puts it on the next prompt. You
+  can edit it, and nothing runs until you press Enter.
+- `??!` fixes the last command, or explains the problem, using what it printed. Any
+  words after it are extra instructions. `??` alone does the same. Reading the
+  output needs kitty; elsewhere only the command itself is used.
+- `COMMAND | ?? REQUEST` adds the output as context, for example
+  `man rsync | ?? mirror a to b`. Without a request, the piped text is the request.
+- `???` and `???!` work the same way but ask Claude Code (Sonnet 5.6, high effort),
+  which can also read files here, look up manuals with `helpdoc` and search the
+  web. Set `ASK_AGENT=codex` for Codex.
+
+`??` sends nothing off this machine. The model sees the directory listing, Git status
+and recent commands. `???` sends the same to the cloud, but only the last command.
+On the laptop, `??` uses that agent too. Quote requests that contain apostrophes.
 
 `llama.service` serves both local models and loads the one that is requested:
 `gemma` for `??` and `flint`, a coding agent, for Pi. `??` starts the service when
 needed; for Pi, run `systemctl --user start llama` first, then
-`pi --model local/flint`. Switching models takes about ten seconds, and the first
-load after a boot up to thirty. The VRAM is freed
-after ten idle minutes, or at once with `systemctl --user stop llama`, which is
-worth doing before starting a game.
+`pi --model local/flint`. The model for `??` is read into spare RAM after login and
+starts loading as soon as you type `??`, which takes about three seconds. Loading
+from disk takes about ten. `??` refuses to load it if too little VRAM is free, as
+that can crash other programs. The VRAM is freed after ten idle minutes, or at once
+with `systemctl --user stop llama`, which is worth doing before starting a game.
 
 ## Storage
 

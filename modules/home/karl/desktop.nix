@@ -63,7 +63,13 @@ in
     };
     programs.kitty = {
       enable = true;
-      settings.confirm_os_window_close = 0;
+      settings = {
+        confirm_os_window_close = 0;
+        # Lets ??! read the last command's output. Only programs of this user can
+        # reach the socket; escape codes, for example over SSH, stay powerless.
+        allow_remote_control = "socket-only";
+        listen_on = "unix:\${XDG_RUNTIME_DIR}/kitty";
+      };
     };
 
     gtk.enable = true;
