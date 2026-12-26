@@ -121,6 +121,41 @@ from disk takes about ten. `??` refuses to load it if too little VRAM is free, a
 that can crash other programs. The VRAM is freed after ten idle minutes, or at once
 with `systemctl --user restart llama`, which is worth doing before starting a game.
 
+On the PC, the boot menu also has an entry with `ai` in its name, for running larger
+models with Avalon. There `??`, `??!` and `llama.service` are off, while `???` still
+works. A normal reboot leaves this mode. While in it, use `rebuild-boot`
+instead of `rebuild`, which would load the normal settings.
+
+### NemoChonk (PC, AI mode)
+
+`nemochonk` runs NemoChonk 95B, a decensored model that is larger than the graphics
+card's memory: the card keeps the most used parts, RAM most of the others. The engine is
+[Avalon](https://github.com/Linsche/Avalon) with the changes in `packages/avalon`.
+
+- `nemochonk setup` is needed once, and after changes in `packages/avalon`. It builds a
+  container with a pinned version of ROCm, compiles the engine in it and downloads the
+  model (37 GB). Without the download of the model it takes about eight minutes.
+- `nemochonk` starts it, which takes about 40 seconds, and `nemochonk stop` frees the
+  memory again. It takes as much RAM as is free, up to 22 GB; `nemochonk 12` takes 12.
+- `nemochonk speed` measures it and `nemochonk log` shows its log.
+
+When the PC goes to sleep, it is stopped first; start it again afterwards. Never kill it
+by force: that can hang the graphics driver until the next reboot.
+
+Tokens per second on this PC, by the RAM it gets:
+
+| RAM for experts | New text | After 8,000 tokens | After 23,000 tokens | Changing a file | Reading | Left for other programs |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 22 GB | 95 | 80 | 73 | 128 | 1,153–1,216 | 3.7 GB |
+| 20 GB | 93 | 68 | 55 | 115 | 1,050–1,150 | 5.6 GB |
+| 16 GB | 68 | 52 | 48 | 73 | 568–591 | 9.6 GB |
+| 12 GB | 44 | 35 | 34 | 43 | 371–456 | 13.7 GB |
+| 8 GB | 35 | 27 | 27 | 29 | 267–372 | 17.6 GB |
+
+Use it with `pi-box --model avalon/local --thinking high`, or in `sec`. It also follows
+harmful instructions that are hidden in files or web pages, so don't give it to Pi
+without a sandbox. Its thinking levels are low, high and max.
+
 ## Storage
 
 `/tmp` is backed by `/persist/tmp` on disk and cleared on every boot. It uses

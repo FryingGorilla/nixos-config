@@ -138,6 +138,7 @@
         z = "cd";
         zi = "cdi";
         rebuild = "sudo nixos-rebuild switch --flake ~/.config/nixos#$(hostname) --accept-flake-config";
+        rebuild-boot = "sudo nixos-rebuild boot --flake ~/.config/nixos#$(hostname) --accept-flake-config";
         update = "nix flake update --flake path:~/.config/nixos && rebuild";
       };
 

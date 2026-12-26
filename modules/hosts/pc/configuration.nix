@@ -1,7 +1,7 @@
 { ... }:
 
 {
-  flake.nixosModules.pc = { pkgs, ... }: {
+  flake.nixosModules.pc = { lib, pkgs, ... }: {
     hardware.graphics = {
       enable = true;
       enable32Bit = true;
@@ -41,6 +41,59 @@
         fi
       done
     '';
+
+    # Boot menu entry for the Avalon engine, which runs models larger than VRAM.
+    # The normal entry stays the default and has none of these settings.
+    specialisation.ai.configuration = {
+      system.nixos.tags = [ "ai" ];
+      # nemochonk: the engine and its model.
+      environment.systemPackages = [ (pkgs.callPackage ../../../packages/avalon { }) ];
+      # The default mask without GFXOFF (0x8000): copies to the GPU can hang
+      # after it was idle.
+      boot.kernelParams = [ "amdgpu.ppfeaturemask=0xfff73fff" ];
+      # Avoids GPU pauses of 0.5-2.5 s when RAM is nearly full.
+      boot.kernel.sysctl = {
+        "vm.compaction_proactiveness" = 0;
+        "vm.watermark_boost_factor" = 0;
+        "vm.watermark_scale_factor" = 30;
+        "vm.compact_unevictable_allowed" = 0;
+      };
+      # The engine locks its experts in RAM. Rootless Docker cannot raise the
+      # limit for a container above its own.
+      security.pam.loginLimits = [
+        { domain = "karl"; type = "-"; item = "memlock"; value = "unlimited"; }
+      ];
+      systemd.user.services.docker.serviceConfig.LimitMEMLOCK = "infinity";
+      # The PC would sleep with the graphics card and nearly all RAM in use, and
+      # a server killed by force can hang the graphics driver. Sleep waits for this.
+      systemd.services.nemochonk-sleep = {
+        description = "Stop NemoChonk before sleep";
+        before = [ "sleep.target" ];
+        wantedBy = [ "sleep.target" ];
+        serviceConfig.Type = "oneshot";
+        script = ''
+          if systemctl --user --machine=karl@.host --quiet is-active nemochonk; then
+            systemctl --user --machine=karl@.host stop nemochonk
+          fi
+        '';
+      };
+
+      # Avalon needs the memory that ?? would use. The conditions are never met
+      # here, so typing ?? cannot start the service either. ??? still works.
+      home-manager.users.karl = {
+        systemd.user.services.llama.Unit.ConditionKernelCommandLine = "!amdgpu.ppfeaturemask";
+        systemd.user.services.llama-preload.Unit.ConditionKernelCommandLine = "!amdgpu.ppfeaturemask";
+        programs.zsh = {
+          initContent = ''
+            _ask_off() { print -u2 "The local model is off in AI mode. Use ??? or ???! instead."; return 1; }
+          '';
+          shellAliases = {
+            "??" = lib.mkForce "noglob _ask_off";
+            "??!" = lib.mkForce "noglob _ask_off";
+          };
+        };
+      };
+    };
 
     environment.systemPackages = with pkgs; [
       clinfo
