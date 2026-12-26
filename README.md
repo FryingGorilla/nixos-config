@@ -192,7 +192,7 @@ card's memory: the card keeps the most used parts, RAM most of the others. The e
 - `nemochonk setup` is needed once, and after changes in `packages/avalon`. It builds a
   container with a pinned version of ROCm, compiles the engine in it and downloads the
   model (37 GB). Without the download of the model it takes about eight minutes.
-- `nemochonk` starts it, which takes about 40 seconds, and `nemochonk stop` frees the
+- `nemochonk` starts it, which takes about a minute, and `nemochonk stop` frees the
   memory again. It takes as much RAM as is free, up to 22 GB; `nemochonk 12` takes 12.
 - `nemochonk speed` measures it and `nemochonk log` shows its log.
 

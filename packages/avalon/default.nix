@@ -1,4 +1,4 @@
-{ writeShellApplication, fetchFromGitHub, coreutils, curl, gawk, gnugrep, patch, python3, socat }:
+{ writeShellApplication, fetchFromGitHub, coreutils, curl, gawk, gnugrep, jq, patch, python3, socat }:
 
 let
   # The newest commit on 24 December 2026, the one that nemochonk.patch changes.
@@ -12,7 +12,7 @@ in
 writeShellApplication {
   name = "nemochonk";
   # docker and systemctl come from PATH, to match the running services.
-  runtimeInputs = [ coreutils curl gawk gnugrep patch python3 socat ];
+  runtimeInputs = [ coreutils curl gawk gnugrep jq patch python3 socat ];
   runtimeEnv = {
     SOURCE = "${source}";
     PATCH = "${./nemochonk.patch}";

@@ -94,15 +94,70 @@ start() {
   systemd-run --user --quiet --collect --unit nemochonk \
     --property "ExecStop=$0 settle" --property TimeoutStopSec=300 \
     --setenv=PATH --setenv=DOCKER_HOST "${options[@]}" "$0" serve "$gb"
-  for ((i = 0; i < 300; i++)); do
-    if healthy; then
-      echo "NemoChonk is ready on http://127.0.0.1:8090 with a store of $gb GB."
-      return
-    fi
-    systemctl --user --quiet is-active nemochonk || die "it stopped; see: nemochonk log"
-    sleep 1
+  begin=$SECONDS
+  expected=$(cat "$data/start-seconds" 2>/dev/null || true)
+  if [[ ! $expected =~ ^[1-9][0-9]*$ ]]; then expected=60; fi
+  until healthy; do
+    systemctl --user --quiet is-active nemochonk || { land; die "it stopped; see: nemochonk log"; }
+    ((SECONDS - begin < 300)) || { land; die "it did not answer within five minutes; see: nemochonk log"; }
+    for _ in {1..10}; do swim; done
   done
-  die "it did not answer within five minutes; see: nemochonk log"
+  warm_up &
+  while kill -0 $! 2>/dev/null; do swim "thinking a first thought, so that yours is quicker"; done
+  echo $((SECONDS - begin)) > "$data/start-seconds"
+  land
+  if [[ -t 2 ]]; then printf '\e[38;5;208m  ><((((((((((°>\e[0m  fully chonked in %d s\n' $((SECONDS - begin)) >&2; fi
+  echo "NemoChonk is ready on http://127.0.0.1:8090 with a store of $gb GB."
+}
+
+# Something to look at for the minute that a start takes: a fish eats its way across the
+# terminal and grows. How far it is comes from the time that the last start took.
+frame=0
+lines=("chewing through 37 GB of model" "it is not fat, it is densely parameterised"
+  "moving the experts into RAM, the big ones first" "teaching 95 billion parameters to swim"
+  "asking the SSD to hurry, politely" "waking up the experts, one yawn at a time"
+  "stretching before the heavy lifting" "convincing the graphics card that it fits"
+  "finding a seat for every expert" "good chonk takes time")
+swim() {
+  sleep 0.1
+  [[ -t 2 ]] || return 0
+  local rows width percent room at fish tail water='' food='' i
+  read -r rows width < <(stty size <&2) || width=80
+  ((rows >= 0 && width >= 40)) || return 0
+  percent=$(((SECONDS - begin) * 100 / expected))
+  ((percent < 98)) || percent=98
+  printf -v fish '%*s' $((percent / 9)) ''
+  if ((frame / 3 % 2)); then tail='><'; else tail='>~'; fi
+  fish=$tail${fish// /(}'°>'
+  room=$((width - 12 < 70 ? width - 12 : 70)) at=$((percent * (room - ${#fish}) / 100))
+  for ((i = 0; i < at; i++)); do
+    # Bubbles rise from what it has already eaten.
+    case $(((i * 7 + frame / 4) % 23)) in 0) water+='o' ;; 9) water+='.' ;; *) water+=' ' ;; esac
+  done
+  for ((i = at + ${#fish}; i < room; i++)); do if ((i % 2)); then food+='·'; else food+=' '; fi; done
+  ((frame == 0)) || printf '\e[A' >&2
+  printf '\r\e[K\e[?25l\e[38;5;45m%s\e[38;5;208m%s\e[38;5;228m%s\e[0m %3d%% %3ds\n\e[K\e[2m%s\e[0m' "$water" "$fish" "$food" \
+    "$percent" $((SECONDS - begin)) "${1:-${lines[frame / 50 % ${#lines[@]}]}}" >&2
+  frame=$((frame + 1))
+}
+# Clears the two lines and shows the cursor again.
+land() {
+  if ((frame)); then printf '\r\e[K\e[A\e[K\e[?25h' >&2; fi
+  frame=0
+}
+trap land EXIT
+
+# After a start, the store is still being filled from the disk for 14 s and the card
+# has no experts yet. The first message then took 7 s to read instead of 2 s. So this
+# script and its questions are the first messages. Nothing depends on the answers.
+warm_up() {
+  local question
+  for question in "Explain this script step by step." "Rewrite this in Python and add tests."; do
+    head --bytes 6000 "$0" | jq --raw-input --slurp --arg question "$question" \
+      '{max_tokens: 80, messages: [{role: "user", content: (. + "\n\n" + $question)}]}' |
+      curl --silent --max-time 60 --unix-socket "$data/run/avalon.sock" --data @- \
+        --header 'Content-Type: application/json' http://localhost/v1/chat/completions >/dev/null || true
+  done
 }
 
 healthy() { curl --silent --fail --max-time 1 --unix-socket "$data/run/avalon.sock" http://localhost/health >/dev/null; }
