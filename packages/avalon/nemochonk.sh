@@ -46,6 +46,10 @@ serve() {
   mkdir -p "$data/run"
   rm -f "$data/run/avalon.sock"
   socat TCP-LISTEN:8090,bind=127.0.0.1,reuseaddr,fork "UNIX-CONNECT:$data/run/avalon.sock" &
+  # GPU_PINNED_*: ROCm would register 3 GB of the model file with the driver while
+  # loading, and never quite let go of it. Whenever Linux then dropped a page of
+  # the file from RAM, the card stood still until all of it was read again, for up
+  # to three minutes. With these limits (just under 2 GB) it copies instead.
   exec docker run --rm --name nemochonk --stop-timeout 120 \
     --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
     --device /dev/kfd --device /dev/dri/renderD128 \
@@ -56,6 +60,7 @@ serve() {
     --env LD_LIBRARY_PATH=/engine/rocr-fix --env HIP_ENABLE_DEFERRED_LOADING=0 --env HSA_ENABLE_SDMA=1 \
     --env HSA_TOOLS_LIB=/engine/build/bin/libggml-hip-packets.so \
     --env GPU_MAX_HW_QUEUES=2 \
+    --env GPU_PINNED_XFER_SIZE=2047 --env GPU_PINNED_MIN_XFER_SIZE=2096128 \
     --env "GGML_CUDA_MOE_ARENA_MB=$((gb * 1024))" --env GGML_CUDA_MOE_PIN=0 \
     --env GGML_CUDA_MOE_ARENA_READERS=16 --env GGML_CUDA_MOE_CACHE_PRELOAD=/experts.bin \
     --env GGML_MOE_HOSTED_MAX_ROWS=1024 --env GGML_SCHED_PREFETCH_EXPERTS=2 \
@@ -69,7 +74,7 @@ serve() {
 
 start() {
   local gb=$1 free options=()
-  if systemctl --user --quiet is-active nemochonk; then die "already running; to change something: nemochonk stop"; fi
+  if systemctl --user --quiet is-active nemochonk || running; then die "already running; to change something: nemochonk stop"; fi
   # The store is locked in RAM, and the server needs about 3.5 GB besides.
   free=$(awk '/MemAvailable/ { print int($2 / 1048576) }' /proc/meminfo)
   if [[ -z $gb ]]; then
@@ -81,21 +86,40 @@ start() {
   [[ -e $engine && -e $model ]] || die "run this first: nemochonk setup"
   (( free >= gb + 5 )) || die "a store of $gb GB needs $((gb + 5)) GB of free RAM, but only $free GB are free"
   for name in $(experiments); do options+=(--setenv="$name"); done
-  systemd-run --user --quiet --collect --unit nemochonk --property TimeoutStopSec=150 \
+  systemd-run --user --quiet --collect --unit nemochonk \
+    --property "ExecStop=$0 settle" --property TimeoutStopSec=300 \
     --setenv=PATH --setenv=DOCKER_HOST "${options[@]}" "$0" serve "$gb"
-  for ((i = 0; i < 120; i++)); do
-    if curl --silent --fail --max-time 1 http://127.0.0.1:8090/health >/dev/null; then
+  for ((i = 0; i < 300; i++)); do
+    if healthy; then
       echo "NemoChonk is ready on http://127.0.0.1:8090 with a store of $gb GB."
       return
     fi
     systemctl --user --quiet is-active nemochonk || die "it stopped; see: nemochonk log"
     sleep 1
   done
-  die "it did not answer within two minutes; see: nemochonk log"
+  die "it did not answer within five minutes; see: nemochonk log"
+}
+
+healthy() { curl --silent --fail --max-time 1 --unix-socket "$data/run/avalon.sock" http://localhost/health >/dev/null; }
+running() { [[ $(docker container inspect --format '{{.State.Running}}' nemochonk 2>/dev/null) == true ]]; }
+
+# While it loads, the server ignores the signal to stop. systemd would then end only
+# Docker's client, and the server would go on unseen with all of its memory.
+settle() {
+  for ((i = 0; i < 280; i++)); do
+    if ! running || healthy; then return; fi
+    sleep 1
+  done
+}
+
+stop() {
+  if systemctl --user --quiet is-active nemochonk; then systemctl --user stop nemochonk; fi
+  if running; then settle; docker stop --time 120 nemochonk >/dev/null; fi
 }
 
 case ${1:-} in
-  stop) systemctl --user stop nemochonk ;;
+  stop) stop ;;
+  settle) settle ;;
   log) exec journalctl --user --unit nemochonk --lines 50 --follow ;;
   speed) ENGINE=$engine exec python3 "$SPEED" ;;
   setup) setup ;;
