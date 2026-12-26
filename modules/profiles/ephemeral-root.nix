@@ -58,6 +58,11 @@
             ".config/Bitwarden CLI"
             ".config/vesktop"
             ".config/spotify"
+            # Sign-ins, trusted folders and unsaved files, and the extensions,
+            # which VSCodium would otherwise download into RAM after each start.
+            ".config/VSCodium"
+            ".vscode-oss"
+            ".config/gh"
             # Caches would otherwise fill the RAM-backed root. This also keeps
             # Spotify logged in, as it stores cookies alongside its cache.
             ".cache"

@@ -31,18 +31,41 @@
           --add-flags "--ozone-platform=x11 --disable-features=HardwareMediaKeyHandling,MediaSessionService"
       '';
     };
-    openRemoteSsh = pkgs.vscode-utils.buildVscodeExtension {
-      pname = "jeanp413-open-remote-ssh";
-      version = "0.3.1";
-      vscodeExtPublisher = "jeanp413";
-      vscodeExtName = "open-remote-ssh";
-      vscodeExtUniqueId = "jeanp413.open-remote-ssh";
+    # VSCodium updates its extensions by itself, so these are only the versions
+    # that a new installation starts with.
+    openVsx = publisher: name: version: platform: hash: pkgs.vscode-utils.buildVscodeExtension {
+      pname = "${publisher}-${name}";
+      inherit version;
+      vscodeExtPublisher = publisher;
+      vscodeExtName = name;
+      vscodeExtUniqueId = "${publisher}.${name}";
       src = pkgs.fetchurl {
-        name = "jeanp413.open-remote-ssh-0.3.1.vsix";
-        url = "https://open-vsx.org/api/jeanp413/open-remote-ssh/0.3.1/file/jeanp413.open-remote-ssh-0.3.1.vsix";
-        hash = "sha256-xvFrIlq4aSXyvZ6Mxbox5hSXjM+hIPFQm99umeW+8T8=";
+        name = "${publisher}.${name}-${version}.vsix";
+        url = "https://open-vsx.org/api/${publisher}/${name}/" + (if platform == null
+          then "${version}/file/${publisher}.${name}-${version}.vsix"
+          else "${platform}/${version}/file/${publisher}.${name}-${version}@${platform}.vsix");
+        inherit hash;
       };
     };
+    # A button that fills in the commit message; see commit-message in packages/ask.
+    commitMessage = pkgs.vscode-utils.buildVscodeExtension {
+      pname = "karl-commit-message";
+      version = (lib.importJSON ../../../packages/ask/editor/package.json).version;
+      vscodeExtPublisher = "karl";
+      vscodeExtName = "commit-message";
+      vscodeExtUniqueId = "karl.commit-message";
+      src = ../../../packages/ask/editor;
+      sourceRoot = "editor";
+    };
+    localModels = map (model: {
+      inherit (model) name;
+      endpoint = "http://127.0.0.1:10532";
+      aiModel = model.name;
+    }) (lib.filter (model: model.code) (import ../../../packages/ask/models.nix)) ++ [{
+      name = "NemoChonk (AI mode)";
+      endpoint = "http://127.0.0.1:8090";
+      aiModel = "local";
+    }];
   in
   {
     home.activation.configureBitwardenDesktop = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
@@ -87,6 +110,15 @@
           "clangd.path" = "${pkgs.clang-tools}/bin/clangd";
           "clangd.arguments" = [ "--header-insertion=never" ];
           "[python]"."editor.defaultFormatter" = "charliermarsh.ruff";
+          "nix.enableLanguageServer" = true;
+          "nix.serverPath" = "${pkgs.nixd}/bin/nixd";
+          # commit-message has its own button, which needs no GitKraken account.
+          "gitlens.menus".scmRepository.generateCommitMessage = false;
+          "llama-vscode.ask_install_llamacpp" = false;
+          # Completion while typing would need one more model in memory.
+          "llama-vscode.enabled" = false;
+          "llama-vscode.chat_models_list" = localModels;
+          "llama-vscode.tools_models_list" = localModels;
         };
         extensions = (with pkgs.vscode-extensions; [
           dracula-theme.theme-dracula
@@ -114,7 +146,13 @@
           tomoki1207.pdf
           usernamehw.errorlens
           yzhang.markdown-all-in-one
-        ]) ++ [ openRemoteSsh ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
+        ]) ++ [
+          (openVsx "jeanp413" "open-remote-ssh" "0.3.1" null "sha256-xvFrIlq4aSXyvZ6Mxbox5hSXjM+hIPFQm99umeW+8T8=")
+          (openVsx "Anthropic" "claude-code" "2.1.358" "linux-x64" "sha256-CiTM+709E2/vmdj3oNt04EdGmy+TrpY8GgjoanBjg/A=")
+          (openVsx "openai" "chatgpt" "26.51218.51550" "linux-x64" "sha256-+hbHba5/of0pil0WQdGR2Cm4zptUpJh/8A9sR7o5vbs=")
+          (openVsx "ggml-org" "llama-vscode" "0.0.82" null "sha256-eUn0EwtwRKhRuIW3YQml6dWJgZt3t3fpx57RCZtyNb0=")
+          commitMessage
+        ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {
             name = "vscode-thunder-client";
             publisher = "rangav";
