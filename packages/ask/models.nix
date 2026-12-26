@@ -5,7 +5,8 @@
 # vram and ram are what a model needs in MiB, with its context. ask and code say
 # what it is good enough for. limit is how many characters of piped text ?? passes
 # on, which keeps the time to an answer short. options and append (messages) go into
-# each request of ??, to answer without thinking. preset holds options of
+# each request of ??, to answer without thinking. If that answer was unusable, it
+# thinks for up to retry.max_tokens before the next one. preset holds options of
 # llama-server.
 #
 # All are uncensored versions, as the originals also refuse harmless requests
@@ -47,6 +48,7 @@ let
       url = hf "huihui-ai/Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-GGUF" "bc37dec4db35ea0fcad97be7a8c6b3f6a499616b" "Huihui-gemma-4-E4B-it-qat-q4_0-unquantized-abliterated-Q4_K.gguf";
     } ];
     options.chat_template_kwargs.enable_thinking = false;
+    retry = { chat_template_kwargs.enable_thinking = false; temperature = 0.8; };
     preset = { };
   };
 in
@@ -73,6 +75,7 @@ in
       reasoning_content = "I will reply with the exact command that does all of this when run here, creating folders that do not exist and installing nothing that is available.";
       content = "";
     } ];
+    retry = { reasoning_effort = "low"; max_tokens = 150; };
     preset = gpu // { temp = 1; top-p = 0.95; top-k = 64; };
     pi = {
       # Its template has no way to turn thinking off.

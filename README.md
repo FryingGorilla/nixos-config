@@ -133,6 +133,11 @@ Hence the laptop does not get Glimmer. `ask-models list` shows them, and
 chosen a default in Pi with `/model`. Without a graphics card, reading a project takes
 minutes, so prefer Claude Code or Codex on the laptop.
 
+The answer appears while it is being written, and longer waits come with animations and
+medals. If a local model goes in circles, is cut off or only repeats the request, `??`
+stops it, lets it think for a few seconds and asks once more, which then takes 10 to 20
+seconds in total.
+
 `llama.service` runs from login, but only loads a model when a request arrives. Typing `??`
 is enough for that, which takes 3 to 10 seconds. The memory is freed after ten idle
 minutes, or at once with `systemctl --user restart llama`, which is worth doing before

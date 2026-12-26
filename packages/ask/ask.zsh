@@ -43,6 +43,7 @@ _ask() {
 # Prepares the local model as soon as a line contains ??, while the request is being
 # typed. Runs at most once per line, and not for ???.
 _ask_warm() {
+  setopt local_options extended_glob
   [[ -z $_ask_warmed && $BUFFER == (|*\|[[:space:]]#)'??'[[:space:]!]* ]] || return 0
   _ask_warmed=1
   (ASK_WARM=1 ASK_HISTORY=$(fc -ln -8 2>/dev/null) command ask </dev/null &>/dev/null &)
