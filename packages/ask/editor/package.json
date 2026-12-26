@@ -1,0 +1,33 @@
+{
+  "name": "commit-message",
+  "displayName": "Commit Message",
+  "description": "Writes a commit message with a local model, Claude or Codex",
+  "publisher": "karl",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "extensionDependencies": ["vscode.git"],
+  "contributes": {
+    "commands": [
+      { "command": "commitMessage.write", "title": "Write Commit Message", "category": "Git", "icon": "$(sparkle)" },
+      { "command": "commitMessage.writeWith", "title": "Write Commit Message With...", "category": "Git" }
+    ],
+    "menus": {
+      "scm/title": [
+        { "command": "commitMessage.write", "when": "scmProvider == git", "group": "navigation@-1" },
+        { "command": "commitMessage.writeWith", "when": "scmProvider == git", "group": "1_ai" }
+      ]
+    },
+    "configuration": {
+      "title": "Commit Message",
+      "properties": {
+        "commitMessage.backend": {
+          "type": "string",
+          "enum": ["local", "claude", "codex"],
+          "default": "local",
+          "description": "What writes the message. Claude and Codex send the changes to their servers."
+        }
+      }
+    }
+  }
+}

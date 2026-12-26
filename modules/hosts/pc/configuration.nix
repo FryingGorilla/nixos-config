@@ -78,28 +78,18 @@
         '';
       };
 
-      # Avalon needs the memory that ?? would use. The conditions are never met
-      # here, so typing ?? cannot start the service either. ??? still works.
-      home-manager.users.karl = {
-        systemd.user.services.llama.Unit.ConditionKernelCommandLine = "!amdgpu.ppfeaturemask";
-        systemd.user.services.llama-preload.Unit.ConditionKernelCommandLine = "!amdgpu.ppfeaturemask";
-        programs.zsh = {
-          initContent = ''
-            _ask_off() { print -u2 "The local model is off in AI mode. Use ??? or ???! instead."; return 1; }
-          '';
-          shellAliases = {
-            "??" = lib.mkForce "noglob _ask_off";
-            "??!" = lib.mkForce "noglob _ask_off";
-          };
-        };
-      };
+      # Leaves the memory to NemoChonk. ?? then loads a model that still fits.
+      home-manager.users.karl.systemd.user.services.llama-preload.Install.WantedBy = lib.mkForce [ ];
     };
 
     environment.systemPackages = with pkgs; [
       clinfo
       rocmPackages.rocminfo
       # pi-box and sec: agents in a sandbox and in a virtual machine.
-      (callPackage ../../../packages/agent-sandbox { secVm = self.nixosConfigurations.sec; })
+      (callPackage ../../../packages/agent-sandbox {
+        secVm = self.nixosConfigurations.sec;
+        ask = callPackage ../../../packages/ask { localUrl = "http://127.0.0.1:10532"; };
+      })
     ];
   };
 }

@@ -40,12 +40,12 @@ _ask() {
   fi
 }
 
-# Loads the local model as soon as a line contains ??, as typing the request takes
-# about as long. Runs at most once per line, and not for ???.
+# Prepares the local model as soon as a line contains ??, while the request is being
+# typed. Runs at most once per line, and not for ???.
 _ask_warm() {
   [[ -z $_ask_warmed && $BUFFER == (|*\|[[:space:]]#)'??'[[:space:]!]* ]] || return 0
   _ask_warmed=1
-  (ASK_WARM=1 command ask </dev/null &>/dev/null &)
+  (ASK_WARM=1 ASK_HISTORY=$(fc -ln -8 2>/dev/null) command ask </dev/null &>/dev/null &)
 }
 _ask_line_init() { _ask_warmed= }
 if [[ -o zle ]]; then

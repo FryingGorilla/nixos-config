@@ -11,51 +11,56 @@
       # old for Flint, and rocmSupport = true would force a local ROCm build.
       llama = inputs.llm-agents.inputs.nixpkgs.legacyPackages.${system}.llama-cpp-vulkan;
       port = 10532; # 8080 is the default of too many other programs
-      # Both models fill the RX 6800, so the router keeps one loaded at a time.
-      # Measured in December 2026 with llama.cpp 1.1.1:
-      # - Vulkan generates about 1.5x faster than ROCm; ROCm only reads prompts
-      #   faster. The desktop's own VRAM use still fits beside these settings.
-      # - Explicit full offload beats --fit, which moves layers to the CPU
-      #   (98 against 66 tokens/s for Flint).
-      # - ngram-mod speculation speeds up rewriting existing text (160 tokens/s).
-      # - 16 threads is far slower than 6 whenever the CPU does any work.
-      presets = pkgs.writeText "llama-presets.ini" (lib.generators.toINI { } {
+      models = import ../../../packages/ask/models.nix;
+      ask = pkgs.callPackage ../../../packages/ask { localUrl = "http://127.0.0.1:${toString port}"; };
+      # ~/.cache can be deleted at any time, so the models are not kept there.
+      modelDir = "${config.xdg.dataHome}/llama.cpp";
+      # Measured on the RX 6800 in December 2026 with llama.cpp 1.1.1: Vulkan writes
+      # about 1.5x faster than ROCm, and full offload beats --fit, which moves layers
+      # to the CPU. Hence every model has fixed settings; see packages/ask/models.nix.
+      presets = pkgs.writeText "llama-presets.ini" (lib.generators.toINI { } ({
         "*" = {
-          n-gpu-layers = 99;
-          threads = 6;
           parallel = 1;
           flash-attn = "on";
           cache-type-k = "q8_0";
           cache-type-v = "q8_0";
-          spec-type = "ngram-mod";
           load-mode = "dio"; # a cold start takes 10 s, against 18 with mmap
-          sleep-idle-seconds = 600; # frees the VRAM; the next request reloads
-          dedup-cache-models = true;
+          sleep-idle-seconds = 600; # frees the memory; the next request reloads
         };
-        # Coding agent. It always thinks and explores, so it is unsuitable for ??.
-        flint = {
-          hf-repo = "unsloth/flint-v1.1-GGUF:UD-IQ3_XXS";
-          ctx-size = contextSizes.flint;
-          temp = 1;
-          top-p = 0.95;
-          top-k = 20;
-          min-p = 0;
-        };
-        # Quick answers, used by ??. "IT" is how llama.cpp labels this Q4_0 file.
-        gemma = {
-          hf-repo = "google/gemma-4-26B-A4B-it-qat-q4_0-gguf:IT";
-          mmproj-auto = false;
-          ctx-size = contextSizes.gemma;
-        };
-      });
-      contextSizes = { flint = 65536; gemma = 32768; };
+      } // lib.listToAttrs (map (model: lib.nameValuePair model.name ({
+        model = "${modelDir}/${(lib.head model.files).file}";
+        ctx-size = model.context;
+      } // lib.optionalAttrs (lib.length model.files > 1) {
+        spec-draft-model = "${modelDir}/${(lib.last model.files).file}";
+      } // model.preset)) models)));
+      # Pi with the best local model that fits, unless it is told what to use.
+      pi = lib.hiPrio (pkgs.writeShellScriptBin "pi" ''
+        own=1
+        case ''${1:-} in
+          install | remove | uninstall | update | list | config | auth | mcp) own= ;;
+        esac
+        for option; do
+          case $option in
+            --) break ;;
+            --model | --provider | --list-models | --export | -[crhv] | --continue | --resume | \
+              --session | --session-id | --fork | --help | --version) own= ;;
+          esac
+        done
+        # A default that was chosen in Pi itself.
+        if grep -qs '"defaultModel"' ~/.pi/agent/settings.json; then own=; fi
+        if [[ $own ]] && model=$(${ask}/bin/ask-models pick code); then
+          set -- --model "local/$model" "$@"
+        fi
+        exec ${agents.pi}/bin/pi "$@"
+      '');
     in
     {
       home.packages = [
         agents.claude-code
         agents.pi
+        pi
         llama
-        (pkgs.callPackage ../../../packages/ask { localUrl = "http://127.0.0.1:${toString port}"; })
+        ask
         pkgs.nodejs # required by the Codex plugin for Claude Code
         pkgs.wl-clipboard # lets Claude Code paste images
       ];
@@ -76,16 +81,23 @@
       home.sessionVariables.CLAUDE_CONFIG_DIR = "${config.home.homeDirectory}/.claude";
 
       home.file.".pi/agent/models.json".text = builtins.toJSON {
-        providers.local = {
-          baseUrl = "http://127.0.0.1:${toString port}/v1";
-          api = "openai-completions";
-          apiKey = "local";
-          models = lib.mapAttrsToList (id: contextWindow: {
-            inherit id contextWindow;
-            maxTokens = 16384;
-            reasoning = true;
-          }) contextSizes;
+        providers.local = import ../../../packages/ask/pi-provider.nix { inherit lib port; };
+      };
+
+      # Downloads the models that this machine can run, once, after the login. They
+      # are not part of the build, as Nix would keep a second copy of each.
+      systemd.user.services.ask-models = {
+        Unit.Description = "Download the local models";
+        Service = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          Environment = [ "LLAMA_CACHE=${modelDir}" ];
+          ExecStart = "${ask}/bin/ask-models download";
+          Restart = "on-failure";
+          RestartSec = 300;
+          IOSchedulingClass = "idle";
         };
+        Install.WantedBy = [ "default.target" ];
       };
 
       # Lets ?? load its model from spare RAM in 3 s instead of from disk. The
@@ -93,14 +105,12 @@
       systemd.user.services.llama-preload = {
         Unit = {
           Description = "Read the ?? model into the page cache";
-          ConditionPathExists = "/dev/kfd";
           After = [ "graphical-session.target" ];
         };
         Service = {
           Type = "oneshot";
-          ExecStart = pkgs.writeShellScript "llama-preload" ''
-            ${pkgs.coreutils}/bin/cat ~/.local/share/llama.cpp/models--google--gemma-4-26B-A4B-*/snapshots/*/*.gguf > /dev/null
-          '';
+          Environment = [ "LLAMA_CACHE=${modelDir}" ];
+          ExecStart = "${ask}/bin/ask-models preload";
           CPUSchedulingPolicy = "idle";
           IOSchedulingClass = "idle";
         };
@@ -110,14 +120,9 @@
       # Runs from login, so that any program can use the API without setup. Until
       # a request arrives it holds no model: about 50 MB of RAM and no VRAM.
       systemd.user.services.llama = {
-        Unit = {
-          Description = "llama.cpp server (Vulkan)";
-          # The laptop has no GPU that could run these models.
-          ConditionPathExists = "/dev/kfd";
-        };
+        Unit.Description = "llama.cpp server (Vulkan)";
         Service = {
-          # ~/.cache is on the RAM-backed root; ~/.local/share is persisted.
-          Environment = [ "LLAMA_CACHE=%h/.local/share/llama.cpp" ];
+          Environment = [ "LLAMA_CACHE=${modelDir}" ];
           ExecStart = lib.concatStringsSep " " [
             "${llama}/bin/llama-server"
             "--models-preset ${presets}"

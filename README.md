@@ -109,29 +109,59 @@ The tmpfs `size=4G` is a limit, not a reservation of 4 GiB RAM.
 
 `??` sends nothing off this machine. The model sees the directory listing, Git status
 and recent commands. `???` sends the same to the cloud, but only the last command.
-On the laptop, `??` uses that agent too. Quote requests that contain apostrophes.
+Quote requests that contain apostrophes.
 
-`llama.service` serves both local models and loads the one that is requested:
-`gemma` for `??` and `flint`, a coding agent, for Pi (`pi --model local/flint`). It
-runs from login but only loads a model when a request arrives, so nothing has to be
-started by hand. Other programs can use it as an OpenAI-compatible API at
-`http://127.0.0.1:10532/v1`. The model for `??` is read into spare RAM after login and
-starts loading as soon as you type `??`, which takes about three seconds. Loading
-from disk takes about ten. `??` refuses to load it if too little VRAM is free, as
-that can crash other programs. The VRAM is freed after ten idle minutes, or at once
-with `systemctl --user restart llama`, which is worth doing before starting a game.
+### Local models
+
+`??`, Pi and the editor share a few uncensored models. Each request goes to the best one
+for the memory that is free at that moment, so it also works while a game, Blender or
+NemoChonk is running:
+
+| Model | Used for | Needs | Speed on the PC |
+| --- | --- | --- | --- |
+| Muse Glimmer 1.5 30B | `??`, Pi | 11 GB of VRAM | `??` in 1 s, 35 tokens/s |
+| MiniCPM5 15B | Pi | 10 GB of VRAM, or 10.5 GB of RAM | 128 tokens/s, or 15 |
+| Gemma 4 E4B | `??` | 4 GB of VRAM, or 4 GB of RAM | `??` in 0.3 s, or 2-5 s |
+
+They are downloaded after the first login (25 GB; follow it with
+`journalctl --user -fu ask-models`), except the ones that the machine could never run.
+Hence the laptop does not get Glimmer. `ask-models list` shows them, and
+`ask-models pick` or `ask-models pick code` the one that would be used now. The list is in
+`packages/ask/models.nix`.
+
+`pi` uses the best one for code unless you name a model, continue a session or have
+chosen a default in Pi with `/model`. Without a graphics card, reading a project takes
+minutes, so prefer Claude Code or Codex on the laptop.
+
+`llama.service` runs from login, but only loads a model when a request arrives. Typing `??`
+is enough for that, which takes 3 to 10 seconds. The memory is freed after ten idle
+minutes, or at once with `systemctl --user restart llama`, which is worth doing before
+starting a game. Other programs can use it as an OpenAI-compatible API at
+`http://127.0.0.1:10532/v1`.
 
 On the PC, the boot menu also has an entry with `ai` in its name, for running larger
-models with Avalon. There `??`, `??!` and `llama.service` are off, while `???` still
-works. A normal reboot leaves this mode. While in it, use `rebuild-boot`
+models with Avalon. A normal reboot leaves this mode. While in it, use `rebuild-boot`
 instead of `rebuild`, which would load the normal settings.
+
+### Commit messages and AI in the editor
+
+The sparkle button above the commit message in VSCodium writes one for the staged changes,
+or for all changes if none are staged, in the style of the last commits. The local model
+does this by default: NemoChonk if it runs, or else the best one that fits. "Write Commit
+Message With…" in the menu next to it offers Claude and Codex, which get the changes sent
+to them. The setting `commitMessage.backend` changes the default, and in a terminal it is
+`commit-message [local | claude | codex]`.
+
+Claude Code, Codex and llama-vscode have their own panels. The first two ask you to sign in
+once. llama-vscode (`Ctrl+Shift+M`) offers the local models, and NemoChonk.
 
 ### Agents in a sandbox (PC)
 
 Pi runs every command without asking, so give it a sandbox instead:
 
 - `pi-box` runs Pi so that it can only change the current project folder and reach the
-  local models. `pi-box --net` adds the public internet.
+  local models: NemoChonk if it runs, or else the best one that fits. `pi-box --net` adds
+  the public internet.
 - `sec` opens Pi in a virtual machine, and `sec shell` opens a shell. It
   starts clean every time; only `/work` is kept. Use `sec put` and `sec get` to copy
   files, `sec stop` to stop it and `sec reset` to delete `/work`.
