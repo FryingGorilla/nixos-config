@@ -138,8 +138,9 @@ and `/persist`, and tmpfs for `/`. Only the paths listed in
 `modules/profiles/ephemeral-root.nix` survive reboot. Userborn keeps passwords
 in the preserved `/var/lib/nixos/users` directory, so `passwd` changes persist.
 Noctalia's runtime state is also preserved.
-Spotify's `.config/spotify` and `.cache/spotify` are preserved: the cache also
-contains browser cookies and session state needed to stay logged in. The Spotify
+Caches (`~/.cache`, `~/.npm` and `~/go/pkg`) are preserved so that they use disk
+space instead of RAM; they can be deleted, except `~/.cache/spotify`, which also
+contains the browser cookies and session state needed to stay logged in. The Spotify
 package also initializes its close-to-tray preference at startup instead of waiting
 for Settings to open.
 

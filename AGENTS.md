@@ -38,7 +38,7 @@ bash scripts/test-install.sh   # after changing scripts/install.sh
 
 - `/` is a 4 GiB tmpfs that is wiped at boot. Anything that must survive needs an
   entry in `modules/profiles/ephemeral-root.nix`. Put large files under
-  `~/.local/share` or `~/Projects`, never `~/.cache`.
+  `~/.local/share` or `~/Projects`.
 - Never write secrets in this repository. Its files end up in the world-readable
   Nix store.
 - If an application rewrites a file that Home Manager manages, set `force = true`

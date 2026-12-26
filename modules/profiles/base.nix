@@ -15,6 +15,11 @@
         "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
       ];
     };
+    # Without options it keeps every system generation, so rollbacks still work.
+    nix.gc = {
+      automatic = true;
+      dates = "weekly";
+    };
     nixpkgs.config.allowUnfree = true;
 
     boot.loader.systemd-boot.enable = true;
