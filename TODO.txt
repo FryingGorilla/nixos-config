@@ -1,9 +1,0 @@
-better automate changes with ai, integrate ai to vscodium git
-configure vim NO!
-local abliterated agent (likely requires 64gb ram)
-better integration for ?? command, more context
-news agent
-
-each clipboard item should live for 5 minutes
-
-ADD GDB
