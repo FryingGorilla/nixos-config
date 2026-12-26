@@ -1,4 +1,4 @@
-{ writeShellApplication, symlinkJoin, runCommand, bubblewrap, curl, gawk, git, gnugrep, jq, tealdeer, util-linux }:
+{ writeShellApplication, symlinkJoin, runCommand, bubblewrap, curl, gawk, git, gnugrep, jq, tealdeer, util-linux, localUrl }:
 
 let
   lib = runCommand "ask-lib" { } "install -Dm644 ${./excerpt.awk} $out/excerpt.awk";
@@ -6,6 +6,7 @@ let
     inherit name runtimeInputs;
     text = ''
       ASK_LIB=${lib}
+      : "''${ASK_URL:=${localUrl}}"
     '' + builtins.readFile (./. + "/${name}.sh");
   };
   helpdoc = command "helpdoc" [ bubblewrap gawk tealdeer util-linux ];

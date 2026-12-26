@@ -1,7 +1,7 @@
 { inputs, ... }:
 
 {
-  # Claude Code, Pi and an on-demand local model. Codex stays in ai.nix.
+  # Claude Code, Pi and local models that load on demand. Codex stays in ai.nix.
   flake.homeModules.karl-agents =
     { config, lib, pkgs, ... }:
     let
@@ -10,7 +10,7 @@
       # Taken from llm-agents' nixpkgs rather than pkgs: the 26.05 build is too
       # old for Flint, and rocmSupport = true would force a local ROCm build.
       llama = inputs.llm-agents.inputs.nixpkgs.legacyPackages.${system}.llama-cpp-vulkan;
-      port = 8080;
+      port = 10532; # 8080 is the default of too many other programs
       # Both models fill the RX 6800, so the router keeps one loaded at a time.
       # Measured in December 2026 with llama.cpp 1.1.1:
       # - Vulkan generates about 1.5x faster than ROCm; ROCm only reads prompts
@@ -55,8 +55,9 @@
         agents.claude-code
         agents.pi
         llama
-        (pkgs.callPackage ../../../packages/ask { })
+        (pkgs.callPackage ../../../packages/ask { localUrl = "http://127.0.0.1:${toString port}"; })
         pkgs.nodejs # required by the Codex plugin for Claude Code
+        pkgs.wl-clipboard # lets Claude Code paste images
       ];
 
       # ?? asks the local model for a command, ??? asks Claude or Codex.
@@ -106,8 +107,8 @@
         Install.WantedBy = [ "graphical-session.target" ];
       };
 
-      # Not started at login. The ?? command starts it when needed; for Pi, run:
-      #   systemctl --user start llama
+      # Runs from login, so that any program can use the API without setup. Until
+      # a request arrives it holds no model: about 50 MB of RAM and no VRAM.
       systemd.user.services.llama = {
         Unit = {
           Description = "llama.cpp server (Vulkan)";
@@ -126,6 +127,7 @@
           Restart = "on-failure";
           RestartSec = 10;
         };
+        Install.WantedBy = [ "default.target" ];
       };
     };
 }

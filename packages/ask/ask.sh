@@ -8,7 +8,7 @@
 # If this machine cannot run the local model, ASK_AGENT (or claude) answers.
 backend=${ASK_BACKEND:-local}
 request=$*
-url=${ASK_URL:-http://127.0.0.1:8080}
+url=$ASK_URL
 run=$(mktemp -d)
 spinner=
 trap 'stop_spinner; rm -rf "$run"' EXIT

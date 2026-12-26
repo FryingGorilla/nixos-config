@@ -112,13 +112,14 @@ and recent commands. `???` sends the same to the cloud, but only the last comman
 On the laptop, `??` uses that agent too. Quote requests that contain apostrophes.
 
 `llama.service` serves both local models and loads the one that is requested:
-`gemma` for `??` and `flint`, a coding agent, for Pi. `??` starts the service when
-needed; for Pi, run `systemctl --user start llama` first, then
-`pi --model local/flint`. The model for `??` is read into spare RAM after login and
+`gemma` for `??` and `flint`, a coding agent, for Pi (`pi --model local/flint`). It
+runs from login but only loads a model when a request arrives, so nothing has to be
+started by hand. Other programs can use it as an OpenAI-compatible API at
+`http://127.0.0.1:10532/v1`. The model for `??` is read into spare RAM after login and
 starts loading as soon as you type `??`, which takes about three seconds. Loading
 from disk takes about ten. `??` refuses to load it if too little VRAM is free, as
 that can crash other programs. The VRAM is freed after ten idle minutes, or at once
-with `systemctl --user stop llama`, which is worth doing before starting a game.
+with `systemctl --user restart llama`, which is worth doing before starting a game.
 
 ## Storage
 
