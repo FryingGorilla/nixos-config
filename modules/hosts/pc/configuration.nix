@@ -1,4 +1,4 @@
-{ ... }:
+{ self, ... }:
 
 {
   flake.nixosModules.pc = { lib, pkgs, ... }: {
@@ -98,6 +98,8 @@
     environment.systemPackages = with pkgs; [
       clinfo
       rocmPackages.rocminfo
+      # pi-box and sec: agents in a sandbox and in a virtual machine.
+      (callPackage ../../../packages/agent-sandbox { secVm = self.nixosConfigurations.sec; })
     ];
   };
 }

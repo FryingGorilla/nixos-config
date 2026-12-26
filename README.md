@@ -126,6 +126,28 @@ models with Avalon. There `??`, `??!` and `llama.service` are off, while `???` s
 works. A normal reboot leaves this mode. While in it, use `rebuild-boot`
 instead of `rebuild`, which would load the normal settings.
 
+### Agents in a sandbox (PC)
+
+Pi runs every command without asking, so give it a sandbox instead:
+
+- `pi-box` runs Pi so that it can only change the current project folder and reach the
+  local models. `pi-box --net` adds the public internet.
+- `sec` opens Pi in a virtual machine, and `sec shell` opens a shell. It
+  starts clean every time; only `/work` is kept. Use `sec put` and `sec get` to copy
+  files, `sec stop` to stop it and `sec reset` to delete `/work`.
+- `sec` has tools for development, documents, media and web research.
+  Pi reads the [tool list](packages/agent-sandbox/sec-tools.md) at startup.
+- `sec task FILE.md` lets the model work alone on a long task, for up to 8 hours by default.
+  It handles one small question at a time with a fresh context, and a second run checks each
+  answer. `sec log NAME` follows it, and the same command continues it after a stop. It needs
+  `nemochonk 20`, which leaves enough RAM for the machine.
+- `sec` can reach the public internet. `sec --offline` cannot, and
+  `sec --target 10.10.14.0/24` reaches only that network.
+
+Neither can reach this PC, the home network or Tailscale, apart from the model servers.
+The rules are applied outside the sandbox. Anything inside can still be sent to the
+internet, so keep secrets out.
+
 ### NemoChonk (PC, AI mode)
 
 `nemochonk` runs NemoChonk 95B, a decensored model that is larger than the graphics
