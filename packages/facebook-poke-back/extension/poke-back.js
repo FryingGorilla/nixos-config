@@ -1,11 +1,8 @@
-(async () => {
-  const onPokesPage = () => location.origin === "https://www.facebook.com"
-    && ["/pokes", "/pokes/"].includes(location.pathname);
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const clicked = new WeakSet();
-  const deadline = Date.now() + 120_000;
-  let count = 0;
-  let quietSince = Date.now();
+// Runs about once a second while the pokes page is open. Each run is short, so a
+// reload of the page or a suspended background script cannot lose the check.
+(() => {
+  // Survives between runs, but not a reload.
+  const state = globalThis.pokeBackState ??= { clicked: new Map() };
 
   function isPokeBack(button) {
     if (!(button instanceof HTMLElement) || button.matches(":disabled, [aria-disabled='true']")
@@ -17,26 +14,25 @@
     );
   }
 
-  while (onPokesPage() && Date.now() < deadline) {
-    const buttons = Array.from(document.querySelectorAll("button, [role='button']")).filter(isPokeBack);
-    const button = buttons.find((candidate) => !clicked.has(candidate));
+  // A poke counts as returned once its button is gone or has changed.
+  let returned = 0;
+  for (const button of state.clicked.keys()) {
+    if (button.isConnected && isPokeBack(button)) continue;
+    state.clicked.delete(button);
+    returned++;
+  }
+
+  // One click at a time. A button that did not react is not clicked again.
+  if (!state.clicked.size) {
+    const button = Array.from(document.querySelectorAll("button, [role='button']")).find(isPokeBack);
     if (button) {
-      clicked.add(button);
+      state.clicked.set(button, Date.now());
       button.click();
-      await wait(750);
-      const responseDeadline = Date.now() + 3_000;
-      while (onPokesPage() && button.isConnected && isPokeBack(button) && Date.now() < responseDeadline) {
-        await wait(250);
-      }
-      if (!onPokesPage() || (button.isConnected && isPokeBack(button))) return { count, complete: false };
-      count++;
-      quietSince = Date.now();
     } else {
       // Allow lazy-loaded incoming pokes to appear at the end of the list.
       window.scrollTo(0, document.scrollingElement?.scrollHeight ?? 0);
-      if (Date.now() - quietSince > 5_000) return { count, complete: true };
-      await wait(350);
     }
   }
-  return { count, complete: false };
+  const waited = Math.max(0, ...Array.from(state.clicked.values(), (time) => Date.now() - time));
+  return { returned, pending: state.clicked.size > 0, stuck: waited > 10_000, loaded: document.readyState === "complete" };
 })();

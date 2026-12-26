@@ -2,7 +2,7 @@
 
 stdenvNoCC.mkDerivation {
   pname = "facebook-poke-back";
-  version = "1.1.0";
+  version = "1.2.0";
 
   src = ./extension;
 
