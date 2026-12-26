@@ -26,8 +26,9 @@
       fi
     '';
 
-    # The CLI can contact the vault even when reading its configured server.
-    # Run after login so an offline vault cannot block Home Manager activation.
+    # The CLI saves the server at once, but then waits for the vault to answer and
+    # never exits if it is offline. So read the setting from its file instead, and
+    # judge success by that. Run after login to not block Home Manager activation.
     systemd.user.services.configure-bitwarden-cli = {
       Unit.Description = "Configure the Bitwarden CLI server";
       Service = {
@@ -36,9 +37,14 @@
         ExecStart = pkgs.writeShellScript "configure-bitwarden-cli" ''
           set -e
           bitwarden_server="https://valge-asus.taila64456.ts.net"
-          current_server="$(${pkgs.bitwarden-cli}/bin/bw config server)"
-          if [ "$current_server" != "$bitwarden_server" ]; then
-            ${pkgs.bitwarden-cli}/bin/bw config server "$bitwarden_server"
+          configured() {
+            ${pkgs.jq}/bin/jq -e --arg server "$bitwarden_server" \
+              '.global_environment_environment.urls.base == $server' \
+              "''${BITWARDENCLI_APPDATA_DIR:-$HOME/.config/Bitwarden CLI}/data.json" >/dev/null 2>&1
+          }
+          if ! configured; then
+            ${pkgs.coreutils}/bin/timeout 10 ${pkgs.bitwarden-cli}/bin/bw config server "$bitwarden_server" || true
+            configured
           fi
         '';
       };

@@ -178,7 +178,8 @@ in
           default.path = "${../../../assets/wallpapers/triangular.png}";
         };
       };
-      systemd.enable = true;
+      # niri starts it. As a service, a restart would also close every app that
+      # was opened from its launcher.
     };
 
     xdg.configFile."niri/config.kdl".source =

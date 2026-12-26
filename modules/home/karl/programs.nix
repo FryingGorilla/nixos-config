@@ -399,7 +399,7 @@
       Unit = {
         Description = "Vesktop in the system tray";
         # Explicitly follow the target too, avoiding its implicit Before ordering.
-        After = [ "graphical-session.target" "noctalia.service" ];
+        After = [ "graphical-session.target" ];
         PartOf = [ "graphical-session.target" ];
       };
       Service = {
