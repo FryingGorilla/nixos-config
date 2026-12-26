@@ -45,21 +45,69 @@ in
 
     xdg.mimeApps = {
       enable = true;
-      defaultApplications = {
-        "inode/directory" = [ "org.gnome.Nautilus.desktop" ];
-        "image/jpeg" = [ "org.gnome.Loupe.desktop" ];
-        "image/png" = [ "org.gnome.Loupe.desktop" ];
-        "image/webp" = [ "org.gnome.Loupe.desktop" ];
-        "image/gif" = [ "org.gnome.Loupe.desktop" ];
-        "video/mp4" = [ "org.gnome.Showtime.desktop" ];
-        "video/webm" = [ "org.gnome.Showtime.desktop" ];
-        "video/x-matroska" = [ "org.gnome.Showtime.desktop" ];
-      };
+      defaultApplications =
+        let
+          open = app: types: lib.genAttrs types (_: [ "${app}.desktop" ]);
+        in
+        open "org.gnome.Loupe" [
+          "image/jpeg" "image/png" "image/webp" "image/gif" "image/avif" "image/heic" "image/jxl"
+          "image/svg+xml" "image/bmp" "image/tiff" "image/vnd.microsoft.icon"
+        ]
+        // open "org.gnome.Showtime" [
+          "video/mp4" "video/webm" "video/x-matroska" "video/quicktime" "video/x-msvideo"
+          "video/mpeg" "video/ogg" "video/mp2t" "video/x-flv" "video/x-ms-wmv" "video/3gpp"
+        ]
+        // open "org.gnome.Decibels" [
+          "audio/mpeg" "audio/mp4" "audio/aac" "audio/flac" "audio/ogg" "audio/opus"
+          "audio/x-vorbis+ogg" "audio/x-opus+ogg" "audio/x-wav" "audio/vnd.wave" "audio/x-flac+ogg"
+        ]
+        // open "org.gnome.Papers" [ "application/pdf" "image/vnd.djvu" "application/vnd.comicbook+zip" ]
+        // open "org.gnome.FileRoller" [
+          "application/zip" "application/gzip" "application/zstd" "application/x-tar"
+          "application/x-7z-compressed" "application/vnd.rar" "application/x-xz"
+          "application/x-compressed-tar" "application/x-xz-compressed-tar"
+          "application/x-bzip2-compressed-tar" "application/x-zstd-compressed-tar"
+          "application/java-archive"
+        ]
+        // open "codium" [
+          "text/plain" "text/markdown" "text/css" "text/csv" "text/x-log" "text/x-python"
+          "text/x-csrc" "text/x-chdr" "text/x-c++src" "text/x-c++hdr" "text/x-java"
+          "text/x-cmake" "text/x-makefile" "text/x-patch" "text/rust" "text/x-go"
+          "text/javascript" "application/x-shellscript" "application/json"
+          "application/x-ipynb+json" "application/toml" "application/yaml" "application/xml"
+          "application/sql"
+        ]
+        // open "librewolf" [
+          "text/html" "application/xhtml+xml" "x-scheme-handler/http" "x-scheme-handler/https"
+        ]
+        // open "writer" [
+          "application/msword" "application/rtf" "application/vnd.oasis.opendocument.text"
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ]
+        // open "calc" [
+          "application/vnd.ms-excel" "application/vnd.oasis.opendocument.spreadsheet"
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        ]
+        // open "impress" [
+          "application/vnd.ms-powerpoint" "application/vnd.oasis.opendocument.presentation"
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        ]
+        // open "ee.ria.qdigidoc4" [
+          "application/vnd.etsi.asic-e+zip" "application/vnd.etsi.asic-s+zip"
+          "application/x-ddoc" "application/x-cdoc" "application/x-cdoc2"
+        ]
+        // open "org.gnome.Nautilus" [ "inode/directory" ];
     };
     xdg.userDirs = {
       enable = true;
       createDirectories = true;
+      # Only Media, Documents and Downloads survive a restart.
       pictures = "${config.home.homeDirectory}/Media/Pictures";
+      music = "${config.home.homeDirectory}/Media/Audio";
+      videos = "${config.home.homeDirectory}/Media/Videos";
+      desktop = null;
+      publicShare = null;
+      templates = null;
     };
     programs.kitty = {
       enable = true;

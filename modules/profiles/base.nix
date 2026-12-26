@@ -1,7 +1,7 @@
 { ... }:
 
 {
-  flake.nixosModules.base = { pkgs, ... }: {
+  flake.nixosModules.base = { lib, pkgs, ... }: {
     nix.settings = {
       experimental-features = [ "nix-command" "flakes" ];
       substituters = [
@@ -32,10 +32,16 @@
 
     programs.zsh.enable = true;
 
+    # Lets programs run that are not built for NixOS, such as uv's Python versions
+    # and what editor extensions bring along.
+    programs.nix-ld.enable = true;
+
     virtualisation.docker.rootless = {
       enable = true;
       setSocketVariable = true;
     };
+    # Otherwise it also starts, and fails, for the user of the login screen.
+    systemd.user.services.docker.unitConfig.ConditionUser = lib.mkForce "!@system";
 
     # Smart-card reader access for DigiDoc4 and the Web eID native messaging host.
     services.pcscd.enable = true;

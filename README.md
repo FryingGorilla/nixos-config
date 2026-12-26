@@ -251,7 +251,9 @@ Locking the screen preserves each item's deadline.
 
 Nautilus, Inkscape, and GIMP are installed alongside Loupe (image viewing and
 basic editing), Showtime (video playback), and
-[Video Trimmer](https://apps.gnome.org/VideoTrimmer/) (quick video cuts).
+[Video Trimmer](https://apps.gnome.org/VideoTrimmer/) (quick video cuts). Audio opens in
+Decibels, PDFs in Papers, archives in File Roller, and text and code in VSCodium. The
+list is in `modules/home/karl/desktop.nix`.
 Home activation disables media in existing Noctalia login-box GUI overrides
 while preserving the other saved settings and widget positions.
 

@@ -456,6 +456,9 @@
       gimp
       loupe
       showtime
+      decibels
+      papers
+      file-roller
       video-trimmer
       normcap
       seahorse
@@ -480,14 +483,44 @@
       btop
       fastfetch
       tealdeer
+      file
+      tree
+      dust
+      lsof
+      dnsutils
+      pciutils
+      usbutils
+      zip
+      p7zip
       poppler-utils
       qpdf
+      ffmpeg
+      imagemagick
+      yt-dlp
+      sqlite
+
+      # Development
       gcc
       boost
       boost.dev
+      gdb
+      valgrind
+      gnumake
+      cmake
+      ninja
+      clang-tools
       nodejs
       (python3.withPackages (pythonPackages: [ pythonPackages.jupyter ]))
       uv
+      ruff
+      shellcheck
+      shfmt
+      gh
+      lazygit
+      hyperfine
+      nixd
+      nixfmt
+      nix-output-monitor
     ];
   };
 }
