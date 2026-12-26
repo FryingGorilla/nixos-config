@@ -32,11 +32,6 @@ The standalone Home Manager configuration can be built with:
 home-manager switch --flake .#karl
 ```
 
-Vplan is installed from `~/Projects/VP/plaan/cli` using its own pinned Nixpkgs
-dependency set. Refresh it after updating that checkout with
-`nix flake update vplan --flake path:.`, then rebuild. Keep its Nixpkgs input
-independent so its declared Python dependency versions are available.
-
 ## Fresh installation
 
 Boot an **x86_64 NixOS live USB in UEFI mode**, connect to the internet, clone
