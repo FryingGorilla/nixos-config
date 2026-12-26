@@ -50,6 +50,8 @@ serve() {
   # loading, and never quite let go of it. Whenever Linux then dropped a page of
   # the file from RAM, the card stood still until all of it was read again, for up
   # to three minutes. With these limits (just under 2 GB) it copies instead.
+  # --reasoning-budget: how many tokens it may think. The engine also ends the
+  # thinking when it repeats itself, but only if there is a limit.
   exec docker run --rm --name nemochonk --stop-timeout 120 \
     --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
     --device /dev/kfd --device /dev/dri/renderD128 \
@@ -68,13 +70,16 @@ serve() {
     build/bin/llama-server --model /model.gguf --alias local --host /run/avalon/avalon.sock \
     --ctx-size 131072 --batch-size 6144 --ubatch-size 6144 --parallel 1 --threads 7 \
     --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --jinja \
-    --temp 1.0 --top-p 1.0 --min-p 0.005 \
+    --temp 1.0 --top-p 1.0 --min-p 0.005 --reasoning-budget 16000 \
+    --reasoning-budget-message $'\n\nI have thought about this long enough; time to give my answer.' \
     --spec-type ngram-simple --spec-draft-n-max 64 --spec-ngram-simple-size-n 20
 }
 
 start() {
   local gb=$1 free options=()
   if systemctl --user --quiet is-active nemochonk || running; then die "already running; to change something: nemochonk stop"; fi
+  # The model that ?? has loaded; it picks a smaller one next time.
+  systemctl --user try-restart llama 2>/dev/null || true
   # The store is locked in RAM, and the server needs about 3.5 GB besides.
   free=$(awk '/MemAvailable/ { print int($2 / 1048576) }' /proc/meminfo)
   if [[ -z $gb ]]; then

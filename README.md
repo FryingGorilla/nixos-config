@@ -208,7 +208,11 @@ If other programs need more RAM than is left, answers pause for seconds at a tim
 Linux then moves memory to the same SSD that the model is read from. Give the model
 less RAM in that case.
 
-Use it with `pi-box --model avalon/local --thinking high`, or in `sec`. It also follows
+Tasks with many rules at once, such as rhymes in Estonian, can send it in circles. Its
+thinking ends when it repeats itself, or after 16,000 tokens, and it then answers with what
+it has. Low thinking suits such tasks better.
+
+Use it with `pi-box --thinking high`, or in `sec`. It also follows
 harmful instructions that are hidden in files or web pages, so don't give it to Pi
 without a sandbox. Its thinking levels are low, high and max.
 
