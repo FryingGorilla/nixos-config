@@ -33,11 +33,11 @@
           "d /home/agent/.pi 0755 agent users"
           "d /home/agent/.pi/agent 0755 agent users"
           "C /home/agent/.pi/agent/AGENTS.md 0644 agent users - ${../../../packages/agent-sandbox/sec-tools.md}"
-          # Models get worse, and Avalon slower, long before the context is full.
+          "d /home/agent/.pi/agent/extensions 0755 agent users"
+          "C /home/agent/.pi/agent/extensions/retry-summary.ts 0644 agent users - ${../../../packages/agent-sandbox/retry-summary.ts}"
+          "C /home/agent/.pi/agent/extensions/web.ts 0644 agent users - ${../../../packages/agent-sandbox/web/web.ts}"
           "C /home/agent/.pi/agent/settings.json 0644 agent users - ${
-            pkgs.writeText "settings.json" (builtins.toJSON {
-              compaction.modelOverrides."avalon/local".reserveTokens = 65536;
-            })
+            pkgs.writeText "settings.json" (builtins.toJSON (import ../../../packages/agent-sandbox/settings.nix))
           }"
           "C /home/agent/.pi/agent/models.json 0644 agent users - ${
             pkgs.writeText "models.json" (builtins.toJSON (import ../../../packages/agent-sandbox/models.nix "10.0.2.2"))
@@ -79,13 +79,14 @@
           (writeShellScriptBin "long-task" ''
             exec ${python3}/bin/python3 ${../../../packages/agent-sandbox/long-task.py} "$@"
           '')
+          (callPackage ../../../packages/agent-sandbox/web { })
           # General
           bc curl fd file git jq p7zip ripgrep sqlite tmux tree unar unzip vim wget
           cargo cmake gcc gnumake go jdk nodejs perl php ruby rustc uv
           binutils gdb nasm patchelf qemu-user strace wabt xxd
           dig netcat-openbsd openldap openssl samba socat whois
           # PDF, documents and research
-          chromium ddgr exiftool ghostscript mupdf-headless ocrmypdf pandoc poppler-utils
+          chromium exiftool ghostscript mupdf-headless ocrmypdf pandoc poppler-utils
           qpdf tesseract
           ffmpeg-headless imagemagick sox
           (python3.withPackages (p: with p; [

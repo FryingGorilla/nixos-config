@@ -166,12 +166,26 @@ Pi runs every command without asking, so give it a sandbox instead:
 
 - `pi-box` runs Pi so that it can only change the current project folder and reach the
   local models: NemoChonk if it runs, or else the best one that fits. `pi-box --net` adds
-  the public internet.
+  the public internet and web research.
 - `sec` opens Pi in a virtual machine, and `sec shell` opens a shell. It
   starts clean every time; only `/work` is kept. Use `sec put` and `sec get` to copy
   files, `sec stop` to stop it and `sec reset` to delete `/work`.
 - `sec` has tools for development, documents, media and web research.
   Pi reads the [tool list](packages/agent-sandbox/sec-tools.md) at startup.
+- For web research, Pi asks three search engines at once (Exa, Parallel and Keenable),
+  gets the passages that fit best, and can open pages and search in them. If one of them
+  limits the searches, the others still answer. It can also look for a piece of code in
+  the public repositories on GitHub, with grep.app.
+- It gets long GitHub discussions, forum threads, vulnerability records and pages that
+  scripts build completely. Sites that refuse programs stay closed, except for some that
+  have an interface for programs, such as Stack Overflow, PyPI and npm.
+- Pi can also save a whole manual as Markdown files and search in them. To do it
+  yourself, type `!web save https://hono.dev/docs/ --into docs --follow 50` in Pi.
+- This needs no account, but the companies may keep what Pi searches for and train on it.
+  Pi is told to leave out what is private in your files, which is no guarantee. For
+  private projects, use `pi-box` without `--net`.
+- With NemoChonk, Pi summarises a long conversation when the context is half full, and
+  tries up to three times if that fails.
 - `sec task FILE.md` lets the model work alone on a long task, for up to 8 hours by default.
   It handles one small question at a time with a fresh context, and a second run checks each
   answer. `sec log NAME` follows it, and the same command continues it after a stop. It needs
