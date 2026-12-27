@@ -15,6 +15,8 @@
     # Match its USB IDs so this follows the receiver when changing ports.
     services.udev.extraRules = ''
       ACTION=="add|bind|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c547", TEST=="power/wakeup", ATTR{power/wakeup}="disabled"
+      # Lets heimdall flash a Samsung phone in download mode without root.
+      SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04e8", ATTR{idProduct}=="685d", MODE="0660", GROUP="wheel"
     '';
 
     # Accept SSH keys over Tailscale only.
