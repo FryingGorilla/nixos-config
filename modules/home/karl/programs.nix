@@ -66,6 +66,7 @@
       endpoint = "http://127.0.0.1:8090";
       aiModel = "local";
     }];
+    codiumSettings = "${config.xdg.configHome}/VSCodium/User/settings.json";
   in
   {
     home.activation.configureBitwardenDesktop = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
@@ -91,6 +92,24 @@
           finally:
               temporary.unlink(missing_ok=True)
       PY
+      fi
+    '';
+
+    # Extensions save settings of their own, llama-vscode even at every start. With a
+    # read-only file that fails, and VSCodium then opens the file with the unsaved
+    # change. So the settings below are merged into a real file, where they win.
+    home.activation.vscodiumSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      settings=${lib.escapeShellArg codiumSettings}
+      new=$settings.new
+      run mkdir -p "$(dirname "$settings")"
+      if [ -L "$settings" ] || [ ! -s "$settings" ]; then
+        run install -m 644 ${config.home.file.${codiumSettings}.source} "$new"
+        run mv "$new" "$settings"
+      elif merged=$(${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$settings" ${config.home.file.${codiumSettings}.source}); then
+        run install -m 644 /dev/stdin "$new" <<<"$merged"
+        run mv "$new" "$settings"
+      else
+        warnEcho "$settings has comments or errors, so it was left as it is"
       fi
     '';
 
@@ -430,7 +449,10 @@
     home.file = lib.genAttrs [
       "${config.xdg.configHome}/vesktop/settings.json"
       "${config.xdg.configHome}/vesktop/settings/settings.json"
-    ] (_: { force = true; });
+    ] (_: { force = true; }) // {
+      # vscodiumSettings above writes it instead.
+      ${codiumSettings}.enable = false;
+    };
 
     # Wait for Noctalia's StatusNotifier tray before starting Vesktop hidden.
     systemd.user.services.vesktop = {

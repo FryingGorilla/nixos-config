@@ -277,6 +277,8 @@ basic editing), Showtime (video playback), and
 [Video Trimmer](https://apps.gnome.org/VideoTrimmer/) (quick video cuts). Audio opens in
 Decibels, PDFs in Papers, archives in File Roller, and text and code in VSCodium. The
 list is in `modules/home/karl/desktop.nix`.
+You can change VSCodium's settings in VSCodium. At each rebuild, those in
+`modules/home/karl/programs.nix` replace yours where both set the same one.
 Home activation disables media in existing Noctalia login-box GUI overrides
 while preserving the other saved settings and widget positions.
 
