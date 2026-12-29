@@ -19,6 +19,10 @@
       SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04e8", ATTR{idProduct}=="685d", MODE="0660", GROUP="wheel"
     '';
 
+    # Wake on a magic packet (64). NetworkManager sets up the port, so tell it:
+    # networking.interfaces.<name>.wakeOnLan matches the port's name too early at boot.
+    networking.networkmanager.settings.connection."ethernet.wake-on-lan" = 64;
+
     # Accept SSH keys over Tailscale only.
     services.openssh = {
       enable = true;

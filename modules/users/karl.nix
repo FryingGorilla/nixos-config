@@ -19,10 +19,11 @@
       useUserPackages = true;
       extraSpecialArgs = { inherit inputs; };
       sharedModules = [
+        # Home Manager's own Noctalia module clashes with the one from Noctalia.
+        { disabledModules = [ "programs/noctalia" ]; }
         inputs.noctalia.homeModules.default
         self.homeModules.karl
         self.homeModules.karl-ai
-        self.homeModules.karl-agents
         self.homeModules.karl-desktop
         self.homeModules.karl-programs
         self.homeModules.karl-shell

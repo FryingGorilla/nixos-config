@@ -19,7 +19,8 @@
 # LFM3 1.7B, MiniCPM5 2B and Gemma 4 E2B got 11 or fewer.
 let
   hf = repo: commit: file: "https://huggingface.co/${repo}/resolve/${commit}/${file}";
-  gpu = { n-gpu-layers = 99; threads = 6; };
+  # Nothing is left for fit to decide, and deciding takes 0.2 s of each load.
+  gpu = { n-gpu-layers = 99; threads = 6; fit = "off"; };
   cpu = {
     device = "none";
     n-gpu-layers = 0;
@@ -76,7 +77,8 @@ in
       content = "";
     } ];
     retry = { reasoning_effort = "low"; max_tokens = 150; };
-    preset = gpu // { temp = 1; top-p = 0.95; top-k = 64; };
+    # A ubatch of 1024 reads 10% faster, for 250 MiB of the card's memory.
+    preset = gpu // { temp = 1; top-p = 0.95; top-k = 64; ubatch-size = 1024; };
     pi = {
       # Its template has no way to turn thinking off.
       thinkingLevelMap = { off = null; minimal = null; low = "low"; medium = "medium"; high = "high"; xhigh = "xhigh"; };

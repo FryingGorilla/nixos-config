@@ -18,7 +18,7 @@ symlinkJoin {
   name = "ask";
   paths = [
     # claude, codex and systemctl come from PATH, to match the installed versions.
-    (command "ask" [ ask-models curl gawk git gnugrep helpdoc jq util-linux ])
+    (command "ask" [ ask-models coreutils curl gawk git gnugrep helpdoc jq util-linux ])
     (command "commit-message" [ ask-models coreutils curl gawk git gnugrep jq ])
     ask-models
     helpdoc

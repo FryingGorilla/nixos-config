@@ -4,7 +4,6 @@
   flake.nixosModules.ephemeral-root = { lib, ... }: {
     # The root filesystem is RAM-backed. State that should survive a reboot is
     # explicitly bind-mounted from /persist by preservation.
-    boot.initrd.systemd.enable = true;
 
     fileSystems."/" = {
       device = "none";

@@ -139,10 +139,15 @@ stops it, lets it think for a few seconds and asks once more, which then takes 1
 seconds in total.
 
 `llama.service` runs from login, but only loads a model when a request arrives. Typing `??`
-is enough for that, which takes 3 to 10 seconds. The memory is freed after ten idle
-minutes, or at once with `systemctl --user restart llama`, which is worth doing before
-starting a game. Other programs can use it as an OpenAI-compatible API at
+is enough for that: about 2 seconds if the model's file is still in RAM, and 8 if not.
+The memory is freed after ten idle minutes, or at once with `systemctl --user restart llama`,
+which is worth doing before starting a game. Other programs can use it as an OpenAI-compatible API at
 `http://127.0.0.1:10532/v1`.
+
+On the PC, llama.cpp is built with a patch in `packages/llama-cpp` that loads a model to the
+graphics card faster: Glimmer in 1.4 seconds instead of 2.5. The price is that it compiles
+for about 15 minutes after an update of `llm-agents`. If the patch no longer applies then,
+set `fastLoad` to `false` in `modules/home/karl/ai.nix`.
 
 On the PC, the boot menu also has an entry with `ai` in its name, for running larger
 models with Avalon. A normal reboot leaves this mode. While in it, use `rebuild-boot`
@@ -234,6 +239,18 @@ it has. Low thinking suits such tasks better.
 Use it with `pi-box --thinking high`, or in `sec`. It also follows
 harmful instructions that are hidden in files or web pages, so don't give it to Pi
 without a sandbox. Its thinking levels are low, high and max.
+
+## Wake-on-LAN (PC)
+
+The PC can be woken over its cable by a magic packet, sent from another device on the
+home network. Tailscale cannot deliver one to a sleeping PC.
+
+```sh
+nix run nixpkgs#wakeonlan -- a0:36:bc:2d:1b:16
+```
+
+To wake it after a shutdown as well, set the BIOS under Advanced → APM Configuration:
+"ErP Ready" off and "Power On By PCI-E" on.
 
 ## Storage
 

@@ -315,17 +315,38 @@ ask_local() {
   (local_request "$append" "$(jq -c '. + {max_tokens: 400}' <<<"$options")" | read_answer)
 }
 
+# Lets the model read a text that the next request begins with.
+read_ahead() {
+  jq -n --arg model "$model" --arg text "$1" '{model: $model, prompt: $text, n_predict: 0, cache_prompt: true}' |
+    local_api completion >/dev/null
+}
+
+# A model that has just been loaded reads the system prompt again, which takes it
+# longer than loading did. So its state after that is saved once, and then restored.
+restore_prompt() {
+  local name slot
+  name=$(printf '%s\n' "$model" "$1" | sha256sum)
+  slot=$(jq -n --arg model "$model" --arg filename "${name%% *}" '{model: $model, filename: $filename}')
+  if local_api 'slots/0?action=restore' <<<"$slot" >/dev/null; then return; fi
+  read_ahead "$1"
+  local_api 'slots/0?action=save' <<<"$slot" >/dev/null || true
+}
+
 # Loads the model and lets it read all that comes before the request, so that only
 # the request itself is left to read. Without a GPU, that saves most of the time.
 warm_up() {
-  local text
+  local cold text
   unset ASK_STATUS
   request=@@@
+  # Asked first, as any other request loads or wakes the model. One that is awake
+  # still has the system prompt, or is in use by another program.
+  cold=$(curl -sf -m 1 "$url/props?model=$model&autoload=false" | jq .is_sleeping) || true
   text=$(local_request "$(model_entry | jq -c '.append // []')" "$(model_entry | jq -c .options)" |
     local_api apply-template | jq -er .prompt)
-  jq -n --arg model "$model" --arg text "${text%%Request: @@@*}" \
-    '{model: $model, prompt: $text, n_predict: 0, cache_prompt: true}' |
-    local_api completion >/dev/null
+  text=${text%%Request: @@@*}
+  # What comes before "Directory:" is the same for every request.
+  if [[ $cold != false ]]; then restore_prompt "${text%%Directory: *}"; fi
+  read_ahead "$text"
 }
 
 # Prompts go through stdin, as piped input can exceed the argument size limit.

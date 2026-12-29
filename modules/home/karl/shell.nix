@@ -10,6 +10,11 @@
           name = "Karl Markus Konstabel";
           email = "karlmarkus.konstabel@gmail.com";
         };
+        # What `gh auth setup-git` would write; it can't, as this file is read-only.
+        # The empty entry drops helpers inherited from other config files.
+        credential = lib.genAttrs [ "https://github.com" "https://gist.github.com" ] (_: {
+          helper = [ "" "${pkgs.gh}/bin/gh auth git-credential" ];
+        });
       };
     };
 

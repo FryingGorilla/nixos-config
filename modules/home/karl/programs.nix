@@ -173,10 +173,11 @@
           commitMessage
         ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {
+            # The publisher withdraws old releases. A 404 here means: move to a current one.
             name = "vscode-thunder-client";
             publisher = "rangav";
-            version = "2.41.3";
-            sha256 = "sha256-bglCE7gW9maAWv1pBbSXKTttdmB0K0w/VotolcUrkH8=";
+            version = "3.3.0";
+            sha256 = "sha256-IQzMizOeBJ4CbnebZsyjdf1kEcJ/nF5jYWecLCIp/Hw=";
           }
         ];
       };
