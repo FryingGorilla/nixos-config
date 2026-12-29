@@ -50,6 +50,21 @@
         "type": "github"
       }
     },
+    "crane": {
+      "locked": {
+        "lastModified": 1797626930,
+        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -349,7 +364,29 @@
         "noctalia-greeter": "noctalia-greeter",
         "openai-oauth": "openai-oauth",
         "preservation": "preservation",
-        "spotx-nix": "spotx-nix"
+        "spotx-nix": "spotx-nix",
+        "trove": "trove"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "trove",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798360360,
+        "narHash": "sha256-o/hgIfdzx63lANwiyxBLifR23vVS6jK6mreNfvka6Fo=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "571aca634c15edf0765a67167a4aa999f04324fe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
       }
     },
     "spectrum": {
@@ -432,6 +469,28 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "trove": {
+      "inputs": {
+        "crane": "crane",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1798549167,
+        "narHash": "sha256-+wcUWLE7EZSDLRs//u/UKx5nAwtrcmTo8V0DsnAE9m0=",
+        "owner": "FryingGorilla",
+        "repo": "trove",
+        "rev": "851047068853757fa33b9be50f267dc772877d20",
+        "type": "github"
+      },
+      "original": {
+        "owner": "FryingGorilla",
+        "repo": "trove",
         "type": "github"
       }
     }

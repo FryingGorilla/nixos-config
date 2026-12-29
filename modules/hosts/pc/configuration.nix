@@ -1,7 +1,15 @@
-{ self, ... }:
+{ inputs, self, ... }:
 
 {
   flake.nixosModules.pc = { lib, pkgs, ... }: {
+    imports = [ inputs.trove.nixosModules.agent ];
+
+    # Lets Trove on the phone use this PC's llama.cpp, over Tailscale only.
+    services.trove-agent = {
+      enable = true;
+      upstream = "http://127.0.0.1:10532";
+    };
+
     hardware.graphics = {
       enable = true;
       enable32Bit = true;

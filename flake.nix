@@ -58,6 +58,12 @@
     };
 
     preservation.url = "github:nix-community/preservation";
+
+    # The server on the phone. The PC runs its model agent.
+    trove = {
+      url = "github:FryingGorilla/trove";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs:

@@ -252,6 +252,21 @@ nix run nixpkgs#wakeonlan -- a0:36:bc:2d:1b:16
 To wake it after a shutdown as well, set the BIOS under Advanced → APM Configuration:
 "ErP Ready" off and "Power On By PCI-E" on.
 
+## Trove (PC)
+
+[Trove](https://github.com/FryingGorilla/trove) runs on the phone. The PC runs
+its agent, a user service that lets Trove use llama.cpp over Tailscale, keeps
+the PC awake while it answers, and suspends a PC that Trove woke once it is idle.
+Pair once after the first rebuild, then press "Pair" on Trove's Home page:
+
+```sh
+nix run nixpkgs#git -- clone https://github.com/FryingGorilla/trove /tmp/trove
+bash /tmp/trove/deploy/pair.sh
+```
+
+The shared token is kept in `~/.local/share/trove-agent/token`. Update the agent
+with `nix flake update trove` and a rebuild.
+
 ## Storage
 
 `/tmp` is backed by `/persist/tmp` on disk and cleared on every boot. It uses
