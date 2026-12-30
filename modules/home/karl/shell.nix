@@ -69,7 +69,19 @@
     programs.oh-my-posh = {
       enable = true;
       enableZshIntegration = true;
-      useTheme = "atomic";
+      # The atomic theme, changed so that kitty gets two cells for each icon: it
+      # shrinks an icon into one unless a real space follows it.
+      configFile = toString (pkgs.runCommand "atomic.omp.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
+        jq '
+          walk(if type == "string" then gsub("\u200b"; " ") else . end)
+          | (.blocks[].segments[] | select(.type == "os")).template |= sub("{{.Icon}} "; "{{.Icon}}  ")
+          | (.blocks[].segments[] | select(.type == "path")).template += " "
+          | (.blocks[].segments[] | select(.type == "git")).template
+            |= sub("{{ .UpstreamIcon }}"; "{{ if .UpstreamIcon }}{{ .UpstreamIcon }} {{ end }}")
+          | (.blocks[].segments[] | select(.type == "battery")).template
+            |= sub("{{ .Icon }}"; "{{ .Icon }} ")
+        ' ${config.programs.oh-my-posh.package}/share/oh-my-posh/themes/atomic.omp.json > $out
+      '');
     };
 
     programs.zoxide = {

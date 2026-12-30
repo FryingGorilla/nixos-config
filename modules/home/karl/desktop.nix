@@ -118,6 +118,9 @@ in
         allow_remote_control = "socket-only";
         listen_on = "unix:\${XDG_RUNTIME_DIR}/kitty";
       };
+      # Prompt themes put a zero-width space after icons. Without this, kitty looks
+      # for one font with both and can pick one that draws the icon as a box.
+      extraConfig = "symbol_map U+E000-U+E09F,U+E0D8-U+F8FF,U+F0000-U+F1AF0 Symbols Nerd Font Mono";
     };
 
     gtk.enable = true;
