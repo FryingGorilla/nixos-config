@@ -481,11 +481,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1798549167,
-        "narHash": "sha256-+wcUWLE7EZSDLRs//u/UKx5nAwtrcmTo8V0DsnAE9m0=",
+        "lastModified": 1798589263,
+        "narHash": "sha256-BzWhxynL8tQAmUTEXs2ZMB+WUHF/T4CJeN0kW1iwy8M=",
         "owner": "FryingGorilla",
         "repo": "trove",
-        "rev": "851047068853757fa33b9be50f267dc772877d20",
+        "rev": "ae2f9ff6e5d85bd80ee5e2bfb10c634fb74dc886",
         "type": "github"
       },
       "original": {

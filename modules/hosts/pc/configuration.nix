@@ -5,10 +5,16 @@
     imports = [ inputs.trove.nixosModules.agent ];
 
     # Lets Trove on the phone use this PC's llama.cpp, over Tailscale only.
+    # karl's user services then start at boot, llama.cpp among them, so Trove can
+    # use the models on a PC that it has just switched on, before anyone logs in.
     services.trove-agent = {
       enable = true;
+      user = "karl";
       upstream = "http://127.0.0.1:10532";
     };
+    # ~/.config is not kept, so Home Manager makes those services anew at each boot.
+    # Starting them before it has done so would miss them.
+    systemd.services.linger-users.after = [ "home-manager-karl.service" ];
 
     hardware.graphics = {
       enable = true;

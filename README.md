@@ -138,11 +138,11 @@ medals. If a local model goes in circles, is cut off or only repeats the request
 stops it, lets it think for a few seconds and asks once more, which then takes 10 to 20
 seconds in total.
 
-`llama.service` runs from login, but only loads a model when a request arrives. Typing `??`
-is enough for that: about 2 seconds if the model's file is still in RAM, and 8 if not.
-The memory is freed after ten idle minutes, or at once with `systemctl --user restart llama`,
-which is worth doing before starting a game. Other programs can use it as an OpenAI-compatible API at
-`http://127.0.0.1:10532/v1`.
+`llama.service` runs from login (on the PC from boot, see Trove below), but only loads a
+model when a request arrives. Typing `??` is enough for that: about 2 seconds if the
+model's file is still in RAM, and 8 if not. The memory is freed after ten idle minutes, or
+at once with `systemctl --user restart llama`, which is worth doing before starting a game.
+Other programs can use it as an OpenAI-compatible API at `http://127.0.0.1:10532/v1`.
 
 On the PC, llama.cpp is built with a patch in `packages/llama-cpp` that loads a model to the
 graphics card faster: Glimmer in 1.4 seconds instead of 2.5. The price is that it compiles
@@ -257,6 +257,12 @@ To wake it after a shutdown as well, set the BIOS under Advanced → APM Configu
 [Trove](https://github.com/FryingGorilla/trove) runs on the phone. The PC runs
 its agent, a user service that lets Trove use llama.cpp over Tailscale, keeps
 the PC awake while it answers, and suspends a PC that Trove woke once it is idle.
+Trove's Terminal tab can also restart it into the `ai` specialisation, for one boot.
+It and llama.cpp start at boot, so both work at the login screen of a PC that
+Trove has just switched on. For that `karl`'s user services linger: Docker, the
+OpenAI OAuth proxy and the model download start at boot too, and `karl` may
+suspend the PC without a password.
+
 Pair once after the first rebuild, then press "Pair" on Trove's Home page:
 
 ```sh
