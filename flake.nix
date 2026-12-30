@@ -35,7 +35,12 @@
       flake = false;
     };
 
-    noctalia.url = "github:noctalia-dev/noctalia/cachix";
+    # Follows nixpkgs so that it can load the system's graphics drivers. Its binary
+    # cache would not help anyway, as we patch it.
+    noctalia = {
+      url = "github:noctalia-dev/noctalia/cachix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     noctalia-greeter = {
       url = "github:noctalia-dev/noctalia-greeter";
       inputs.nixpkgs.follows = "nixpkgs";
