@@ -133,6 +133,10 @@ Hence the laptop does not get Glimmer. `ask-models list` shows them, and
 chosen a default in Pi with `/model`. Without a graphics card, reading a project takes
 minutes, so prefer Claude Code or Codex on the laptop.
 
+When `pi` summarises a long conversation with Glimmer, it aims to keep about 6,144
+recent tokens verbatim. This reduces how much Glimmer has to reread before replying.
+Older details may only survive in the summary.
+
 The answer appears while it is being written, and longer waits come with animations and
 medals. If a local model goes in circles, is cut off or only repeats the request, `??`
 stops it, lets it think for a few seconds and asks once more, which then takes 10 to 20

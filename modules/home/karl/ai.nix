@@ -114,6 +114,24 @@
         providers.local = import ../../../packages/ask/pi-provider.nix { inherit lib port; };
       };
 
+      # Pi writes its own preferences here. After compaction Glimmer has to read
+      # the retained history from scratch, which can take minutes at the default.
+      home.activation.piSettings = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        settings="$HOME/.pi/agent/settings.json"
+        input=$settings
+        if [ ! -e "$settings" ]; then input=/dev/null; fi
+        if merged=$(${pkgs.jq}/bin/jq -es '
+          (if length == 0 then {} elif length == 1 then .[0] else empty end)
+          | select(type == "object")
+          | .compaction.modelOverrides["local/glimmer"].keepRecentTokens = 6144
+        ' "$input"); then
+          run install -m 600 /dev/stdin "$settings.new" <<<"$merged"
+          run mv "$settings.new" "$settings"
+        else
+          warnEcho "Could not read $settings, so it was left as it is"
+        fi
+      '';
+
       # Downloads the models that this machine can run, once, after the login. They
       # are not part of the build, as Nix would keep a second copy of each.
       systemd.user.services.ask-models = {
