@@ -252,6 +252,16 @@ nix run nixpkgs#wakeonlan -- a0:36:bc:2d:1b:16
 To wake it after a shutdown as well, set the BIOS under Advanced → APM Configuration:
 "ErP Ready" off and "Power On By PCI-E" on.
 
+## Black monitor (PC)
+
+If the monitor stays black after you switch it on, press Super+F5. It works on the
+desktop, the lock screen and the login screen, and can take a few seconds. If there
+already is a picture, it goes black for a moment.
+
+While the monitor is off, the graphics card powers down and can miss it being switched
+on. The key wakes the card and makes it look again. `journalctl -u wake-monitor` shows
+what it found.
+
 ## Trove (PC)
 
 [Trove](https://github.com/FryingGorilla/trove) runs on the phone. The PC runs

@@ -62,6 +62,73 @@
       done
     '';
 
+    # Super+F5 brings back a monitor that stays black. With the monitor off, the
+    # graphics card powers down and does not notice it being switched on again.
+    # Triggerhappy reads the keyboard itself, so the key also works at the login
+    # screen, where niri is not running.
+    services.triggerhappy = {
+      enable = true;
+      # Opening the keyboards and starting the service below both need root.
+      user = "root";
+      bindings = [
+        {
+          keys = [ "F5" "LEFTMETA" ];
+          cmd = "${pkgs.systemd}/bin/systemctl start --no-block wake-monitor.service";
+        }
+      ];
+    };
+    # Everyone may write to it by default. Only udev, as root, needs to.
+    systemd.sockets.triggerhappy.socketConfig.SocketMode = "0600";
+
+    systemd.services.wake-monitor = {
+      description = "Make the graphics card look for the monitor again";
+      serviceConfig.Type = "oneshot";
+      script = ''
+        shopt -s nullglob
+
+        connected() { grep -qx connected /sys/class/drm/card*-*/status; }
+
+        # 0 acts as if the cables were pulled out, 1 looks for monitors.
+        hotplug() {
+          for port in /sys/class/drm/card[0-9]-*; do
+            name="''${port##*/}"
+            file="/sys/kernel/debug/dri/''${name:4:1}/''${name#*-}/trigger_hotplug"
+            if [ -e "$file" ]; then echo "$1" > "$file" || true; fi
+          done
+        }
+
+        power() {
+          for file in /sys/class/drm/card[0-9]/device/power/control; do
+            echo "$1" > "$file"
+          done
+        }
+
+        if connected; then was_connected=1; else was_connected=; fi
+
+        # The card checks its ports as it wakes. It must then stay awake until the
+        # monitor has answered, which can take some seconds after switching it on.
+        trap 'power auto' EXIT
+        power on
+
+        if [ "$was_connected" ]; then
+          echo "Monitor is connected, restarting its signal"
+          hotplug 0
+          sleep 1
+          hotplug 1
+        fi
+
+        for second in {1..20}; do
+          if connected; then
+            echo "Monitor found"
+            exit 0
+          fi
+          sleep 1
+          if (( second % 5 == 0 )); then hotplug 1; fi
+        done
+        echo "No monitor answered"
+      '';
+    };
+
     # Boot menu entry for the Avalon engine, which runs models larger than VRAM.
     # The normal entry stays the default and has none of these settings.
     specialisation.ai.configuration = {
