@@ -154,8 +154,7 @@ for about 15 minutes after an update of `llm-agents`. If the patch no longer app
 set `fastLoad` to `false` in `modules/home/karl/ai.nix`.
 
 On the PC, the boot menu also has an entry with `ai` in its name, for running larger
-models with Avalon. A normal reboot leaves this mode. While in it, use `rebuild-boot`
-instead of `rebuild`, which would load the normal settings.
+models with Avalon. A normal reboot leaves this mode, while `rebuild` stays in it.
 
 ### Commit messages and AI in the editor
 

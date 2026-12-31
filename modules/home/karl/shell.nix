@@ -1,7 +1,7 @@
 { ... }:
 
 {
-  flake.homeModules.karl-shell = { config, lib, pkgs, ... }: {
+  flake.homeModules.karl-shell = { config, lib, osConfig, pkgs, ... }: {
     programs.git = {
       enable = true;
       settings = {
@@ -154,7 +154,14 @@
         ff = "fd";
         z = "cd";
         zi = "cdi";
-        rebuild = "sudo nixos-rebuild switch --flake ~/.config/nixos#$(hostname) --accept-flake-config";
+        # In a specialisation, such as the PC's "ai", whose tag is also its name,
+        # this stays in it. `switch --specialisation` would make it the default at
+        # boot, so the system is installed first and only then activated.
+        rebuild =
+          if osConfig.system.nixos.tags == [ ] then
+            "sudo nixos-rebuild switch --flake ~/.config/nixos#$(hostname) --accept-flake-config"
+          else
+            "sudo sh -c \"nixos-rebuild boot --flake $HOME/.config/nixos#$(hostname) --accept-flake-config && nixos-rebuild test --specialisation ${lib.concatStrings osConfig.system.nixos.tags} --store-path /nix/var/nix/profiles/system\"";
         rebuild-boot = "sudo nixos-rebuild boot --flake ~/.config/nixos#$(hostname) --accept-flake-config";
         update = "nix flake update --flake path:~/.config/nixos && rebuild";
       };
