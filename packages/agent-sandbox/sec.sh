@@ -65,14 +65,17 @@ else
   done
 fi
 
+# NemoChonk may also be started later.
+model=$(avalon-model) || model=avalon/nemochonk
+
 if [[ -n $task ]]; then
   dir=${task##*/} dir=${dir%.md}
   if guest "tmux has-session -t long-task" 2>/dev/null; then echo "sec: a task is already running" >&2; exit 1; fi
   guest "mkdir -p /work/$dir && cat >/work/$dir/TASK.md" <"$task"
   # In tmux, so that it goes on when this connection ends.
-  guest "tmux new-session -d -s long-task 'long-task /work/$dir $hours 2>&1 | tee -a /work/$dir/output.txt'"
+  guest "tmux new-session -d -s long-task 'LONG_TASK_MODEL=$model long-task /work/$dir $hours 2>&1 | tee -a /work/$dir/output.txt'"
   echo "Working on /work/$dir. Follow it: sec log $dir. The result: sec get /work/$dir/REPORT.md"
   exit
 fi
 
-if [[ ${1:-} == shell ]]; then guest -t; else guest -t "cd /work && exec pi"; fi
+if [[ ${1:-} == shell ]]; then guest -t; else guest -t "cd /work && exec pi --model $model"; fi

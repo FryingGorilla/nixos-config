@@ -19,7 +19,7 @@ fi
 
 # The large model if it runs, or else the best one for the memory that is free.
 if [[ " $* " != *" --model "* ]]; then
-  if curl -sf -m 1 http://127.0.0.1:8090/health >/dev/null; then set -- --model avalon/local "$@"
+  if model=$(avalon-model); then set -- --model "$model" "$@"
   elif model=$(ask-models pick code); then set -- --model "local/$model" "$@"; fi
 fi
 

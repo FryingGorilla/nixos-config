@@ -1,4 +1,4 @@
-{ lib, callPackage, linkFarm, writeShellApplication, writeText, symlinkJoin, bash, bubblewrap, coreutils, curl, jq, nftables, openssh, passt, ask, secVm }:
+{ lib, callPackage, linkFarm, writeShellApplication, writeText, symlinkJoin, bash, bubblewrap, coreutils, jq, nftables, openssh, passt, ask, secVm }:
 
 let
   command = name: runtimeInputs: env: writeShellApplication {
@@ -7,13 +7,14 @@ let
       + builtins.readFile (./. + "/${name}.sh");
   };
   netbox = command "netbox" [ bash nftables passt ] { };
+  avalon-model = callPackage ./avalon-model.nix { };
 in
 symlinkJoin {
   name = "agent-sandbox";
   paths = [
     netbox
     # pi comes from PATH, to match the installed version.
-    (command "pi-box" [ ask bubblewrap coreutils curl jq netbox ] {
+    (command "pi-box" [ ask avalon-model bubblewrap coreutils jq netbox ] {
       PI_BOX_EXTENSIONS = linkFarm "pi-extensions" { "retry-summary.ts" = ./retry-summary.ts; "web.ts" = ./web/web.ts; };
       PI_BOX_MODELS = writeText "models.json" (builtins.toJSON (lib.recursiveUpdate
         (import ./models.nix "127.0.0.1")
@@ -22,7 +23,7 @@ symlinkJoin {
       PI_BOX_SETTINGS = writeText "settings.json" (builtins.toJSON (import ./settings.nix));
       PI_BOX_WEB = callPackage ./web { };
     })
-    (command "sec" [ bubblewrap coreutils netbox openssh ] {
+    (command "sec" [ avalon-model bubblewrap coreutils netbox openssh ] {
       SEC_RUNNER_DIR = "${secVm.config.microvm.declaredRunner}/bin";
     })
   ];

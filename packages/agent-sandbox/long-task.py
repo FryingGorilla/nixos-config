@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
 END = time.time() + float(sys.argv[2] if len(sys.argv) > 2 else 8) * 3600
-MODEL = os.environ.get("LONG_TASK_MODEL", "avalon/local")
+MODEL = os.environ.get("LONG_TASK_MODEL", "avalon/nemochonk")
 SERVER = os.environ.get("LONG_TASK_SERVER", "http://10.0.2.2:8090/health")
 STEP = int(os.environ.get("LONG_TASK_STEP_SECONDS", 2400))
 TRIES, REVIEWS, MAX_ITEMS = 3, 2, 40

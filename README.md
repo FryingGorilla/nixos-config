@@ -216,6 +216,10 @@ card's memory: the card keeps the most used parts, RAM most of the others. The e
   model (37 GB). Without the download of the model it takes about eight minutes.
 - `nemochonk` starts it, which takes about a minute, and `nemochonk stop` frees the
   memory again. It takes as much RAM as is free, up to 22 GB; `nemochonk 12` takes 12.
+- `nemochonk --images` starts it so that it can also look at pictures. This takes 2 GB
+  more RAM, so the model gets less of it. The processor reads them: a small picture takes
+  about 16 s and a full HD screenshot 41 s. The first time, it downloads 1.8 GB. Start Pi
+  afterwards, since it finds out then whether it can send pictures.
 - `nemochonk speed` measures it and `nemochonk log` shows its log.
 
 When the PC goes to sleep, it is stopped first; start it again afterwards. Never kill it
@@ -239,9 +243,10 @@ Tasks with many rules at once, such as rhymes in Estonian, can send it in circle
 thinking ends when it repeats itself, or after 16,000 tokens, and it then answers with what
 it has. Low thinking suits such tasks better.
 
-Use it with `pi-box --thinking high`, or in `sec`. It also follows
-harmful instructions that are hidden in files or web pages, so don't give it to Pi
-without a sandbox. Its thinking levels are low, high and max.
+Use it with `pi-box --thinking high`, or in `sec`. Its thinking levels are low, high
+and max. `pi --nemochonk` uses it without a sandbox, and other options go after that. It
+also follows harmful instructions that are hidden in files or web pages, and Pi can then
+change anything that you can, so only do that with files you trust.
 
 ## Wake-on-LAN (PC)
 

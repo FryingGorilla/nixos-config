@@ -41,11 +41,23 @@
       } // lib.optionalAttrs (lib.length model.files > 1) {
         spec-draft-model = "${modelDir}/${(lib.last model.files).file}";
       } // model.preset)) models)));
+      # NemoChonk only runs in the PC's "ai" boot entry.
+      avalon = lib.elem "ai" osConfig.system.nixos.tags;
       # Pi with the best local model that fits, unless it is told what to use.
+      # NemoChonk obeys instructions hidden in files, and nothing contains Pi here.
+      # So it has to be asked for, while pi-box uses it whenever it runs.
       pi = lib.hiPrio (pkgs.writeShellScriptBin "pi" ''
-        own=1
+        if [[ ''${1:-} == --nemochonk ]]; then
+          shift
+          if ! model=$(${pkgs.callPackage ../../../packages/agent-sandbox/avalon-model.nix { }}/bin/avalon-model); then
+            echo "pi: NemoChonk is not running. Start it with nemochonk, in AI mode on the PC." >&2
+            exit 1
+          fi
+          set -- --model "$model" "$@"
+        fi
+        own=1 extensions=(${lib.optionalString avalon "--extension ${../../../packages/agent-sandbox/retry-summary.ts}"})
         case ''${1:-} in
-          install | remove | uninstall | update | list | config | auth | mcp) own= ;;
+          install | remove | uninstall | update | list | config | auth | mcp) own= extensions=() ;;
         esac
         for option; do
           case $option in
@@ -59,7 +71,7 @@
         if [[ $own ]] && model=$(${ask}/bin/ask-models pick code); then
           set -- --model "local/$model" "$@"
         fi
-        exec ${agents.pi}/bin/pi "$@"
+        exec ${agents.pi}/bin/pi "''${extensions[@]}" "$@"
       '');
 
       codex = inputs.codex-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
@@ -111,7 +123,9 @@
       home.sessionVariables.CLAUDE_CONFIG_DIR = "${config.home.homeDirectory}/.claude";
 
       home.file.".pi/agent/models.json".text = builtins.toJSON {
-        providers.local = import ../../../packages/ask/pi-provider.nix { inherit lib port; };
+        providers = {
+          local = import ../../../packages/ask/pi-provider.nix { inherit lib port; };
+        } // lib.optionalAttrs avalon (import ../../../packages/agent-sandbox/models.nix "127.0.0.1").providers;
       };
 
       # Pi writes its own preferences here. After compaction Glimmer has to read
@@ -124,6 +138,7 @@
           (if length == 0 then {} elif length == 1 then .[0] else empty end)
           | select(type == "object")
           | .compaction.modelOverrides["local/glimmer"].keepRecentTokens = 6144
+          ${lib.optionalString avalon "| . * ${builtins.toJSON (import ../../../packages/agent-sandbox/settings.nix)}"}
         ' "$input"); then
           run install -m 600 /dev/stdin "$settings.new" <<<"$merged"
           run mv "$settings.new" "$settings"

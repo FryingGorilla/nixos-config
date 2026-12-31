@@ -2,6 +2,8 @@
 #                   the experts that don't fit on the graphics card, 4 to 22:
 #                   more is faster, less leaves more for other programs. Without
 #                   it, as much as is free, up to 22.
+# nemochonk --images [GB]  The same, and it can look at pictures, for 2 GB more RAM.
+#                   Downloads the file for that (1.8 GB) the first time.
 # nemochonk stop    Stops it and frees the memory.
 # nemochonk log     Follows its log.
 # nemochonk speed   Measures the running server.
@@ -12,11 +14,21 @@ data=$HOME/.local/share/ai/avalon
 engine=$data/engine-$ENGINE_ID
 image=avalon-rocm:$IMAGE_ID
 model=$HOME/.local/share/ai/models/abiray-iq3xxs/${MODEL_URL##*/}
+vision=${model%/*}/${VISION_URL##*/}
 export DOCKER_HOST=${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}
 
 die() { echo "nemochonk: $*" >&2; exit 1; }
 # Settings for experiments are passed on, for example GGML_CUDA_MOE_TAIL_SKIP=0.
 experiments() { env | grep -oE '^(GGML|LLAMA)_[A-Z0-9_]+' || true; }
+
+# download URL SHA256 FILE, unless it is there.
+download() {
+  [[ ! -e $3 ]] || return 0
+  curl --fail --location --retry 5 --continue-at - --output "$3.part" "$1"
+  echo "Checking the download..."
+  echo "$2  $3.part" | sha256sum --check --quiet || die "wrong checksum: $3.part"
+  mv "$3.part" "$3"
+}
 
 setup() {
   mkdir -p "$data" "${model%/*}"
@@ -30,17 +42,17 @@ setup() {
       --volume "$engine.new:/engine" --workdir /engine "$image" bash -eu < "$BUILD"
     mv "$engine.new" "$engine"
   fi
-  if [[ ! -e $model ]]; then
-    curl --fail --location --retry 5 --continue-at - --output "$model.part" "$MODEL_URL"
-    echo "Checking the download..."
-    echo "$MODEL_SHA256  $model.part" | sha256sum --check --quiet || die "wrong checksum: $model.part"
-    mv "$model.part" "$model"
-  fi
+  download "$MODEL_URL" "$MODEL_SHA256" "$model"
 }
 
 # The server itself, as the service that start creates.
 serve() {
-  local gb=$1 options=()
+  local gb=$1 extra=$2 options=() see=()
+  # The processor reads the pictures, so the card's memory stays with the experts.
+  if ((extra)); then
+    options+=(--volume "$vision:/vision.gguf:ro")
+    see=(--mmproj /vision.gguf --no-mmproj-offload)
+  fi
   for name in $(experiments); do options+=(--env "$name"); done
   # The container has no network. This connects the port to its socket.
   mkdir -p "$data/run"
@@ -55,7 +67,7 @@ serve() {
   exec docker run --rm --name nemochonk --stop-timeout 120 \
     --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
     --device /dev/kfd --device /dev/dri/renderD128 \
-    --memory "$((gb + 7))g" --memory-swap "$((gb + 7))g" --ulimit "memlock=$((26 << 30))" \
+    --memory "$((gb + 7 + extra))g" --memory-swap "$((gb + 7 + extra))g" --ulimit "memlock=$((26 << 30))" \
     --volume "$engine:/engine:ro" --volume "$model:/model.gguf:ro" \
     --volume "$EXPERTS:/experts.bin:ro" --volume "$data/run:/run/avalon" --workdir /engine \
     --env HOME=/tmp \
@@ -72,28 +84,32 @@ serve() {
     --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --jinja \
     --temp 1.0 --top-p 1.0 --min-p 0.005 --reasoning-budget 16000 \
     --reasoning-budget-message $'\n\nI have thought about this long enough; time to give my answer.' \
-    --spec-type ngram-simple --spec-draft-n-max 64 --spec-ngram-simple-size-n 20
+    --spec-type ngram-simple --spec-draft-n-max 64 --spec-ngram-simple-size-n 20 "${see[@]}"
 }
 
 start() {
-  local gb=$1 free options=()
+  # extra: what looking at pictures takes, in GB.
+  local gb extra=0 free options=()
+  if [[ ${1:-} == --images ]]; then extra=2; shift; fi
+  gb=${1:-}
   if systemctl --user --quiet is-active nemochonk || running; then die "already running; to change something: nemochonk stop"; fi
   # The model that ?? has loaded; it picks a smaller one next time.
   systemctl --user try-restart llama 2>/dev/null || true
   # The store is locked in RAM, and the server needs about 3.5 GB besides.
   free=$(awk '/MemAvailable/ { print int($2 / 1048576) }' /proc/meminfo)
   if [[ -z $gb ]]; then
-    gb=$((free - 5 > 22 ? 22 : free - 5))
-    (( gb >= 4 )) || die "it needs 9 GB of free RAM, but only $free GB are free"
+    gb=$((free - 5 - extra > 22 ? 22 : free - 5 - extra))
+    (( gb >= 4 )) || die "it needs $((9 + extra)) GB of free RAM, but only $free GB are free"
   fi
-  if [[ ! $gb =~ ^[0-9]+$ ]] || (( gb < 4 || gb > 22 )); then die "usage: nemochonk [4-22 | stop | log | speed | setup]"; fi
+  if [[ ! $gb =~ ^[0-9]+$ ]] || (( gb < 4 || gb > 22 )); then die "usage: nemochonk [[--images] 4-22 | stop | log | speed | setup]"; fi
   grep -q 'amdgpu.ppfeaturemask=' /proc/cmdline || die "start the PC in AI mode first; the graphics card can hang otherwise"
   [[ -e $engine && -e $model ]] || die "run this first: nemochonk setup"
-  (( free >= gb + 5 )) || die "a store of $gb GB needs $((gb + 5)) GB of free RAM, but only $free GB are free"
+  (( free >= gb + 5 + extra )) || die "a store of $gb GB needs $((gb + 5 + extra)) GB of free RAM, but only $free GB are free"
+  if ((extra)); then download "$VISION_URL" "$VISION_SHA256" "$vision"; fi
   for name in $(experiments); do options+=(--setenv="$name"); done
   systemd-run --user --quiet --collect --unit nemochonk \
     --property "ExecStop=$0 settle" --property TimeoutStopSec=300 \
-    --setenv=PATH --setenv=DOCKER_HOST "${options[@]}" "$0" serve "$gb"
+    --setenv=PATH --setenv=DOCKER_HOST "${options[@]}" "$0" serve "$gb" "$extra"
   begin=$SECONDS
   expected=$(cat "$data/start-seconds" 2>/dev/null || true)
   if [[ ! $expected =~ ^[1-9][0-9]*$ ]]; then expected=60; fi
@@ -183,6 +199,6 @@ case ${1:-} in
   log) exec journalctl --user --unit nemochonk --lines 50 --follow ;;
   speed) ENGINE=$engine exec python3 "$SPEED" ;;
   setup) setup ;;
-  serve) serve "$2" ;;
-  *) start "${1:-}" ;;
+  serve) serve "$2" "$3" ;;
+  *) start "$@" ;;
 esac
