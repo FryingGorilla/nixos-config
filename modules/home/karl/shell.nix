@@ -6,6 +6,8 @@
       enable = true;
       settings = {
         init.defaultBranch = "main";
+        # Do not execute an untrusted bare repository without explicit approval.
+        safe.bareRepository = "explicit";
         user = {
           name = "Karl Markus Konstabel";
           email = "karlmarkus.konstabel@gmail.com";
