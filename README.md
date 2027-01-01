@@ -192,7 +192,7 @@ Pi runs every command without asking, so give it a sandbox instead:
 - This needs no account, but the companies may keep what Pi searches for and train on it.
   Pi is told to leave out what is private in your files, which is no guarantee. For
   private projects, use `pi-box` without `--net`.
-- With NemoChonk, Pi summarises a long conversation when the context is half full, and
+- With NemoChonk, Pi summarises a long conversation when the context is three quarters full, and
   tries up to three times if that fails. The summary also gets what the model thought, as
   it notes there what it finds.
 - `sec task FILE.md` lets the model work alone on a long task, for up to 8 hours by default.

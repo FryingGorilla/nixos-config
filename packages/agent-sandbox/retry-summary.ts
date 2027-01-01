@@ -5,12 +5,17 @@
 // Here a summary may only be as long as a good one needs, and it gets three attempts.
 // Low thinking is enough for it and several times faster.
 //
+// Each summary also takes in the one before, so they grew until none fitted: three
+// attempts failed, nothing was compacted, and the next message began with it again.
+// So finished work that is saved in a file is shortened to a line.
+//
 // Pi leaves out what the model thought, and most of what it read. But NemoChonk notes
 // what it finds between two steps in its thinking, so its findings were lost: none of
 // five numbers that it had found were in the summary. Here they are passed on.
 import { compact, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const ATTEMPTS = 3;
+const TOKENS = 12_288;
 // In characters, so that a model that thinks in circles cannot fill the request.
 const THOUGHT = 4_000;
 const ALL_THOUGHTS = 100_000;
@@ -18,7 +23,9 @@ const FOCUS = `The parts marked (thinking after ...) are the assistant's own not
 - A note is about the step named in its brackets. Notes are short: "42. b.txt." after reading a.txt means that a.txt gave 42 and b.txt comes next.
 - Keep every result found so far, with its exact numbers, names and places, even if it was only noted in passing. What is missing here has to be worked out again.
 - Tool results were shortened for this summary only, where it says "more characters truncated". The assistant saw them whole. So never call something truncated, unread or not found because of that.
-- Say what is done and what is left.`;
+- Say what is done and what is left.
+- Write at most 1,800 words, also when the previous summary is longer. To get there, shorten what is finished and saved in a file: one line with the file's path and its main result, without the other numbers. This goes before the rule to preserve everything. Merge what is said twice, and drop what no longer matters. Never drop what the user asked for, open work, or a result that is in no file.`;
+const SHORTER = "- The last attempt was too long and was lost. Write at most 1,000 words.";
 
 type Messages = Parameters<typeof compact>[0]["messagesToSummarize"];
 
@@ -70,7 +77,7 @@ export default function (pi: ExtensionAPI) {
 		if (ctx.model?.provider !== "avalon") return;
 		const model = {
 			...ctx.model,
-			maxTokens: 8192,
+			maxTokens: TOKENS,
 			samplingParams: { ...ctx.model.samplingParams, thinking_budget_tokens: 2000 },
 		};
 		const limit = { left: ALL_THOUGHTS };
@@ -92,7 +99,7 @@ export default function (pi: ExtensionAPI) {
 			[...preparation.messagesToSummarize, ...(split ? [] : later)], steps, limit,
 		);
 		const full = { ...preparation, turnPrefixMessages, messagesToSummarize };
-		const focus = [FOCUS, customInstructions].filter(Boolean).join("\n");
+		let focus = [FOCUS, customInstructions].filter(Boolean).join("\n");
 		const stream = (...request: Parameters<typeof ctx.modelRegistry.streamSimple>) =>
 			ctx.modelRegistry.streamSimple(...request);
 		for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
@@ -106,6 +113,7 @@ export default function (pi: ExtensionAPI) {
 				if (signal.aborted) return { cancel: true };
 				const reason = error instanceof Error ? error.message : String(error);
 				ctx.ui.notify(`Summary ${attempt} of ${ATTEMPTS} failed: ${reason}`, "warning");
+				if (attempt === 1 && reason.includes("token cap")) focus += `\n${SHORTER}`;
 			}
 		}
 		// Pi's own attempt would take minutes and most likely fail as well.
