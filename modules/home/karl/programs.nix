@@ -488,7 +488,7 @@
       bitwarden-cli
       bitwarden-desktop
       ente-auth
-      libreoffice-fresh
+      libreoffice
       megacmd
       (symlinkJoin {
         name = "megasync-wayland";

@@ -10,7 +10,7 @@ let
     url = "https://github.com/Vencord/Vesktop/releases/download/v${version}/Vesktop-${version}.AppImage";
     hash = "sha256-elu+Em6FjDJfTyQ1ZxTbGpjLeSQFBWZas+pFS9j5/0I=";
   };
-  contents = appimageTools.extractType2 { inherit pname version src; };
+  contents = appimageTools.extract { inherit pname version src; };
 in
 appimageTools.wrapType2 {
   inherit pname version src;
