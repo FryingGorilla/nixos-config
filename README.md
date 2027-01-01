@@ -158,6 +158,9 @@ models with Avalon. A normal reboot leaves this mode, while `rebuild` stays in i
 
 ### Commit messages and AI in the editor
 
+Git requires an explicit path for bare repositories. For example, use
+`git --git-dir=/path/to/repo.git log` to read the history of a bare repository.
+
 The sparkle button above the commit message in VSCodium writes one for the staged changes,
 or for all changes if none are staged, in the style of the last commits. The local model
 does this by default: NemoChonk if it runs, or else the best one that fits. "Write Commit
@@ -192,9 +195,10 @@ Pi runs every command without asking, so give it a sandbox instead:
 - This needs no account, but the companies may keep what Pi searches for and train on it.
   Pi is told to leave out what is private in your files, which is no guarantee. For
   private projects, use `pi-box` without `--net`.
-- With NemoChonk, Pi summarises a long conversation when the context is three quarters full, and
-  tries up to three times if that fails. The summary also gets what the model thought, as
-  it notes there what it finds.
+- With NemoChonk, Pi summarises a conversation once it fills three quarters of the
+  context. It makes up to three attempts and asks for a shorter summary after hitting
+  the token limit. It includes the model's notes to preserve findings and asks for
+  just the path and main result of finished work saved in a file.
 - `sec task FILE.md` lets the model work alone on a long task, for up to 8 hours by default.
   It handles one small question at a time with a fresh context, and a second run checks each
   answer. `sec log NAME` follows it, and the same command continues it after a stop. It needs
