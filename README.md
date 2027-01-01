@@ -172,9 +172,16 @@ once. llama-vscode (`Ctrl+Shift+M`) offers the local models, and NemoChonk.
 
 Pi runs every command without asking, so give it a sandbox instead:
 
-- `pi-box` runs Pi so that it can only change the current project folder and reach the
-  local models: NemoChonk if it runs, or else the best one that fits. `pi-box --net` adds
-  the public internet and web research.
+- `pi-box` runs Pi in the current project, which is read-only. A separate writable
+  output folder is mounted as `/tmp/work`, so it can change files without copying them
+  back over the project. Without `--output`, it prints a retained output folder under
+  `~/.local/share/pi-box-output`; `--output DIR` requires an empty directory outside the
+  project. Each run gets a fresh `agent/` directory in that output, so extensions,
+  settings and sessions are not shared between runs. It reaches the local models:
+  NemoChonk if it runs, or else the best one that fits. `pi-box --net` adds the public
+  internet and web research. `--target CIDR` restricts destinations, while
+  `--host-port PORT` forwards selected host ports; `--hosts-file FILE` supplies target
+  name resolution. A short host-side lock serializes config preparation.
 - `sec` opens Pi in a virtual machine, and `sec shell` opens a shell. It
   starts clean every time; only `/work` is kept. Use `sec put` and `sec get` to copy
   files, `sec stop` to stop it and `sec reset` to delete `/work`.
@@ -248,6 +255,27 @@ Use it with `pi-box --thinking high`, or in `sec`. Its thinking levels are low, 
 and max. `pi --nemochonk` uses it without a sandbox, and other options go after that. It
 also follows harmful instructions that are hidden in files or web pages, and Pi can then
 change anything that you can, so only do that with files you trust.
+
+- After a rebuild in AI mode, `pentest URL [PROMPT_FILE]` runs a non-interactive, black-box
+  web test with the running NemoChonk in a sandboxed `pi-box`. It does not start or stop
+  that model. Each run creates a directory under `~/Projects/pentest-runs`. Its `project/`
+  is mounted read-only, while `work/` is the writable output directory containing
+  `report.md` and `evidence/`. Each run prints its retained directory immediately. Its
+  fresh Pi agent state and saved sessions are under `work/agent/`; session JSONL records
+  are also copied to `sessions/` in the run metadata. The request, target metadata, hosts
+  file, network mode, transcript, and other run metadata stay outside `project/` and
+  `work/`. The normal transcript is printed to stdout. The sandbox has bash, curl, Python,
+  nmap, sqlmap and httpx, so the model can write and run small scripts. By default
+  `PENTEST_NETWORK=internet` permits public documentation, tool downloads and web research
+  while private networks, Tailscale and host files stay isolated. Set
+  `PENTEST_NETWORK=target` for target-only networking. Remote targets in target mode are
+  resolved to one IPv4 address; local targets use a forwarded loopback port. `PENTEST_TIMEOUT`
+  sets the run limit (1800 seconds by default), and timeouts retain partial artifacts and
+  report the limit. A successful run must produce a nonempty regular `work/report.md`;
+  symlinks are rejected. Project instruction,
+  skill and MCP discovery are disabled. Use `sec` for a full virtual machine or downloaded
+  tooling. The workflow is in `packages/pentest`; the local lab is in
+  `research/pentesting/local-test`.
 
 ## Wake-on-LAN (PC)
 

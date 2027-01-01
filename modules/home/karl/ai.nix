@@ -74,6 +74,8 @@
         exec ${agents.pi}/bin/pi "''${extensions[@]}" "$@"
       '');
 
+      pentest = pkgs.callPackage ../../../packages/pentest { inherit pi; };
+
       codex = inputs.codex-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default;
       openai-oauth = pkgs.callPackage ../../../packages/openai-oauth {
         openaiOAuthSrc = inputs.openai-oauth;
@@ -105,7 +107,7 @@
         ask
         pkgs.nodejs # required by the Codex plugin for Claude Code
         pkgs.wl-clipboard # lets Claude Code paste images
-      ];
+      ] ++ lib.optionals avalon [ pentest ];
 
       # ?? asks the local model for a command, ??? asks Claude or Codex.
       # noglob, because zsh would otherwise expand question marks in requests.
